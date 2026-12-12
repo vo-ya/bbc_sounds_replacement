@@ -1,0 +1,76 @@
+<div align="center">
+  <img src="Assets/Relay.png" width="104" alt="Relay icon">
+  <h1>Relay</h1>
+  <p>A native macOS player for BBC radio outside the UK.</p>
+  <p><a href="#build-and-run">Build and run</a> · <a href="#on-demand">On demand</a> · <a href="#recordings">Recordings</a> · <a href="#development">Development</a></p>
+</div>
+
+Listen live on 13 BBC stations, rewind a broadcast by up to six hours, or catch up on individual episodes. Relay uses the BBC’s worldwide streams and public programme listings. It needs no BBC account, VPN or local server.
+
+![Relay playing BBC 6 Music from 13 minutes behind live, with the schedule and rewind timeline visible](docs/screenshots/live.png)
+
+## Build and run
+
+You’ll need macOS 14 or later and the Apple Command Line Tools. If the tools are missing, run `xcode-select --install` first.
+
+From the repository directory, run
+
+```sh
+bash build.sh
+open Relay.app
+```
+
+The build creates a locally signed `Relay.app` for your Mac’s architecture. You can drag it into Applications. For recording, install FFmpeg with [Homebrew](https://brew.sh/) using `brew install ffmpeg`. Playback works without FFmpeg.
+
+## Live radio
+
+Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station.
+
+- **Listen again** lists programmes that started within the recent rewind window. Playback continues into the next broadcast.
+- **Coming up** shows scheduled programmes through the next BBC broadcast day. Relay displays times in your Mac’s time zone.
+- **LIVE** returns to the current broadcast after rewinding. Use the timeline or the 30-second buttons to move through the stream.
+
+## On demand
+
+Open **On demand → Choose stations**, star the stations you want and click **Done → Fetch**. Relay remembers your choices. It fetches listings only when requested and starts streaming audio when you press play.
+
+![On-demand favourites showing recent programmes from BBC Radio Scotland and Radio 1, with Edit favourites and Refresh controls](docs/screenshots/favourites.png)
+
+**Fetch** loads up to 30 listings per favourite and previews the first three. **All episodes** opens the list with more pages available. **Refresh** updates your selections together. If a station fails to refresh, its previous results stay visible. After restarting Relay, click **Fetch** to reload the listings.
+
+Search for a programme and press Return, browse **Stations**, or use **Shows** for shortcuts to Sian Eleri’s *Chillest Show*, *Power Down Playlist* and *Future Artists*.
+
+![Four episodes of Radio 1’s Chillest Show with Sian Eleri, with BICEP Chill Mix playing](docs/screenshots/episodes.png)
+
+The on-demand directory covers more stations than the live sidebar. The BBC sets availability by episode. Some listings may be region-restricted or expired, and the international feed may substitute programming, especially during sports. Relay streams on-demand episodes without saving them.
+
+## Recordings
+
+**Keep Relay’s window open and your Mac awake** through the end of the broadcast. Relay cannot wake the Mac. Only record where permitted.
+
+| To record | Choose |
+| --- | --- |
+| A recent or current broadcast | **Listen again → Save** to capture the programme from its scheduled start |
+| An upcoming broadcast | **Coming up → Schedule** |
+| Future episodes of a show | **Record series** beside the programme, then choose a retention limit |
+
+Open **Recordings** to manage the queue, play completed files or reveal them in Finder. Relay saves M4A files in `~/Music/Relay` at roughly 145 MB per hour. The queue survives restarts. A missed start can still be recovered while it remains in the rewind window.
+
+Series subscriptions check schedules every ten minutes. Relay matches the station and BBC programme identifier, falling back to the title when necessary. It skips previously recorded episode IDs. Schedule changes or inconsistent BBC metadata can cause missed or duplicate recordings.
+
+Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a successful automatic save, Relay moves older recordings from that subscription to the Mac’s Trash. Manual saves are excluded. **Cancel** skips one airing. **Unsubscribe** stops future automatic recordings and leaves saved files alone.
+
+## Development
+
+The checks below use the internet. The playback tests run muted.
+
+| Command | What it checks |
+| --- | --- |
+| `bash Tests/test.sh` | Series rules, live rewind, playback and two short temporary recordings |
+| `bash Tests/demand.sh` | Favourite selection, refresh, search, pagination, playback and seeking |
+| `SSL_CERT_FILE=/etc/ssl/cert.pem python3 check.py` | Live playlists, media segments and schedules |
+| `python3 Tests/coverage.py` | Up to ten on-demand listings per network until a one-second sample decodes |
+
+The [live station list](Stations.txt) stores each service ID and stream pool. If a stream address changes, check the [community stream list](https://gist.github.com/bpsib/67089b959e4fa898af69fea59ad74bc3?permalink_comment_id=6431931), update the pool in the second column and rebuild.
+
+Relay is an independent project unaffiliated with the BBC. Schedules, audio and programme artwork come from BBC services. See the [BBC international radio directory](https://help.bbc.com/hc/en-us/articles/42652680528659-Update-on-access-to-BBC-Sounds-outside-the-UK) for official listening links and the [BBC’s explanation of the international changes](https://help.bbc.com/hc/en-us/articles/42655683267091-Information-on-Closure-of-BBC-Sounds).
