@@ -1,0 +1,46 @@
+import AVFoundation
+import Foundation
+@main struct Smoke {
+    @MainActor static func main() async throws {
+        let r = Radio()
+        for station in Station.all {
+            do {
+                let shows = try await Show.schedule(station,day:Date())
+                print(station.name,shows.count)
+            } catch { print(station.name,error) }
+        }
+        await r.load()
+        guard let current = r.current else { print("missing schedule"); return }
+        print(current.title,r.recent.count,r.future.count,current.image as Any)
+        r.player.isMuted = true
+        let date = Date().addingTimeInterval(-3600)
+        r.play(r.station,from:date)
+        for _ in 0..<16 {
+            try await Task.sleep(for:.milliseconds(500))
+            r.tick()
+        }
+        print("Replay",r.length,r.position,r.clock.timeIntervalSince(date),r.player.rate)
+        let test = Show(pid:UUID().uuidString,service_id:r.station.id,start:date,end:date.addingTimeInterval(12),programme:current.programme)
+        try await Recorder.save(test)
+        defer { try? FileManager.default.removeItem(at:test.file) }
+        r.play(file:test.file)
+        try await Task.sleep(for:.seconds(3))
+        print("Saved",r.length,r.position,r.player.rate)
+        precondition(r.position > 0 && r.length > 11)
+        let start = Date().addingTimeInterval(3)
+        let job = Show(pid:UUID().uuidString,service_id:r.station.id,start:start,end:start.addingTimeInterval(10),programme:current.programme)
+        r.shows = [job]
+        r.subscribe(job,limit:7)
+        precondition(r.queue.map(\.id) == [job.id])
+        defer { try? FileManager.default.removeItem(at:job.file) }
+        for _ in 0..<90 {
+            r.tick()
+            if r.queue.isEmpty { break }
+            try await Task.sleep(for:.seconds(1))
+        }
+        print("Scheduled",r.message ?? "OK",r.files.contains(job.file))
+        precondition(r.files.contains(job.file))
+        precondition(r.subscriptions.first?.copies.first?.url == job.file)
+        r.subscriptions = []
+    }
+}

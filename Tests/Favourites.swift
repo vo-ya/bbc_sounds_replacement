@@ -1,0 +1,56 @@
+import Foundation
+
+actor SampleLoader {
+    var calls = [String]()
+    func load(_ id:String) throws -> BBC.Page {
+        calls.append(id)
+        let version = calls.filter { $0 == id }.count
+        if id == "scotland" && version == 2 { throw URLError(.timedOut) }
+        return BBC.Page(total:version,data:[])
+    }
+}
+
+@main struct FavouriteTests {
+    @MainActor static func main() async throws {
+        let suite = "RelayTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName:suite)!
+        defer { defaults.removePersistentDomain(forName:suite) }
+        let source = SampleLoader()
+        let stations = ["scotland","one","two","three","four","five","six"].map { BBC.Channel(id:$0,short_title:$0) }
+        let original = Catalogue(defaults:defaults) { try await source.load($0) }
+        await original.fetchFavourites()
+        for station in stations.dropLast() { original.toggle(station) }
+        let restored = Catalogue(defaults:defaults) { try await source.load($0) }
+        let initial = await source.calls
+        precondition(initial.isEmpty && restored.favourites.map(\.id) == stations.dropLast().map(\.id))
+        await restored.fetchFavourites()
+        let calls = await source.calls
+        precondition(calls.sorted() == restored.favourites.map(\.id).sorted())
+        restored.open(("network:scotland","Scotland"))
+        precondition(!restored.showingFavourites && restored.total == 1 && !restored.busy)
+        let timestamp = restored.updated["scotland"]
+        restored.toggle(stations[1])
+        await restored.fetchFavourites()
+        let refresh = await source.calls
+        precondition(refresh.count == 11 && refresh.filter { $0 == "one" }.count == 1)
+        precondition(restored.feeds["one"] == nil && restored.feeds["two"]?.total == 2)
+        precondition(restored.failed == ["scotland"] && restored.updated["scotland"] == timestamp)
+        precondition(restored.feeds["scotland"]?.total == 1)
+        await restored.fetchFavourites()
+        precondition(restored.failed.isEmpty && restored.feeds["scotland"]?.total == 3)
+        print("Favourites, manual fetch, refresh and recovery passed")
+        if CommandLine.arguments.contains("--live") {
+            let live = Catalogue(defaults:defaults)
+            for station in live.favourites { live.toggle(station) }
+            await live.directory()
+            for station in live.networks where ["bbc_radio_scotland","bbc_radio_one"].contains(station.id) {
+                live.toggle(station)
+            }
+            for _ in 1...2 {
+                await live.fetchFavourites()
+                precondition(live.feeds.count == 2 && live.feeds.values.allSatisfy { !$0.data.isEmpty })
+                print(live.feeds.mapValues { $0.data.count })
+            }
+        }
+    }
+}

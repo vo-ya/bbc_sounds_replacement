@@ -1,0 +1,197 @@
+import SwiftUI
+import AVFoundation
+
+struct Station: Identifiable, Hashable {
+    let id, pool, badge, hex, name: String
+    var url: URL {
+        URL(string:"https://as-hls-ww-live.akamaized.net/pool_\(pool)/live/ww/\(id)/\(id).isml/\(id)-audio=320000.m3u8")!
+    }
+    var color: Color {
+        let n = Int(hex, radix:16)!
+        return Color(red:Double(n >> 16)/255, green:Double(n >> 8 & 255)/255, blue:Double(n & 255)/255)
+    }
+    static let all = try! String(contentsOf: Bundle.main.url(forResource:"Stations",withExtension:"txt")!, encoding:.utf8)
+        .split(separator:"\n").map { line in
+            let f = line.split(separator:" ", maxSplits:4).map(String.init)
+            return Station(id:f[0],pool:f[1],badge:f[2],hex:f[3],name:f[4])
+        }
+}
+
+struct Show: Codable, Identifiable {
+    let pid, service_id: String
+    let start, end: Date
+    let programme: Programme
+    struct Programme: Codable {
+        struct Parent: Codable { let type, id: String }
+        let id: String?
+        let ancestors: [Parent]?
+        struct Titles: Codable { let primary: String; let secondary: String? }
+        struct Artwork: Codable { let url: String }
+        struct Summary: Codable { let short: String? }
+        let titles: Titles
+        let images: [Artwork]?
+        let synopses: Summary?
+    }
+    var id: String { service_id + pid }
+    var title: String { programme.titles.primary }
+    var image: URL? {
+        programme.images?.first.flatMap { URL(string:$0.url.replacingOccurrences(of:"{recipe}",with:"640x360")) }
+    }
+    var station: Station { Station.all.first { $0.id == service_id }! }
+    var file: URL {
+        let name = title.replacingOccurrences(of:"/",with:"-").replacingOccurrences(of:":",with:"-")
+        return Radio.folder.appendingPathComponent("\(name.prefix(70)) - \(pid).m4a")
+    }
+    static func schedule(_ station:Station, day:Date) async throws -> [Show] {
+        let format = DateFormatter()
+        format.locale = Locale(identifier:"en_US_POSIX")
+        format.timeZone = TimeZone(identifier:"Europe/London")
+        format.dateFormat = "yyyy-MM-dd"
+        let url = URL(string:"https://rms.api.bbc.co.uk/v2/broadcasts?service=\(station.id)&date=\(format.string(from:day))&limit=100")!
+        let (data,_) = try await URLSession.shared.data(from:url)
+        struct Result: Decodable { let data: [Show] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Result.self,from:data).data.filter { $0.service_id == station.id }
+    }
+}
+
+@MainActor final class Radio: ObservableObject {
+    nonisolated static let folder = FileManager.default.urls(for:.musicDirectory,in:.userDomainMask)[0].appendingPathComponent("Relay")
+    @Published var upcoming = false
+    @Published var query = ""
+    @Published var drag: Double?
+    @Published var confirm: Show?
+    @Published var station = Station.all[0]
+    @Published var library = false
+    @Published var onDemand = false
+    @Published var episode: Listing?
+    @Published var resolving: String?
+    private var streamRequest: Task<Void,Never>?
+    var live: Bool { local == nil && episode == nil }
+    func listen(_ item:Listing) {
+        streamRequest?.cancel()
+        resolving = item.id
+        streamRequest = Task {
+            do {
+                let url = try await BBC.stream(item)
+                try Task.checkCancellation()
+                play(remote:(item,url))
+            } catch {
+                if !Task.isCancelled {
+                    resolving = nil
+                    message = item.title + " — " + error.localizedDescription
+                }
+            }
+        }
+    }
+    @Published var shows = [Show]()
+    @Published var loading = false
+    @Published var now = Date()
+    @Published var message: String?
+    @Published var playing: Station?
+    @Published var local: URL?
+    @Published var files = [URL]()
+    @Published var jobs = [Show]() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(jobs),forKey:"queue") }
+    }
+    @Published var subscriptions = [Subscription]() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions") }
+    }
+    @Published var active = Set<String>()
+    let player = AVPlayer()
+    var pending: Date?
+    var wantsPlay = false
+    var current: Show? { shows.first { $0.start <= now && $0.end > now } }
+    var recent: [Show] { shows.filter { $0.start > now.addingTimeInterval(-21480) && $0.start <= now }.reversed() }
+    var future: [Show] { shows.filter { $0.start > now } }
+    var range: CMTimeRange? { player.currentItem?.seekableTimeRanges.last?.timeRangeValue }
+    var length: Double { range?.duration.seconds ?? 0 }
+    var position: Double {
+        guard let range, player.currentTime().seconds.isFinite else { return 0 }
+        return min(length,max(0,player.currentTime().seconds - range.start.seconds))
+    }
+    var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
+    init() {
+        try? FileManager.default.createDirectory(at:Self.folder,withIntermediateDirectories:true)
+        refresh()
+        if let data = UserDefaults.standard.data(forKey:"subscriptions"),
+           let stored = try? JSONDecoder().decode([Subscription].self,from:data) {
+            subscriptions = stored.filter { item in Station.all.contains { $0.id == item.service } }
+        }
+        if let data = UserDefaults.standard.data(forKey:"queue"),
+           let stored = try? JSONDecoder().decode([Show].self,from:data) {
+            jobs = stored.filter { show in Station.all.contains { $0.id == show.service_id } }
+        }
+    }
+    func refresh() {
+        files = ((try? FileManager.default.contentsOfDirectory(at:Self.folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles)) ?? [])
+            .filter { $0.pathExtension == "m4a" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+    func load() async {
+        let requested = station
+        loading = true
+        var result = [String:Show]()
+        for offset in [0,-86400,86400] {
+            let list = try? await Show.schedule(requested,day:Date().addingTimeInterval(Double(offset)))
+            guard requested == station, !Task.isCancelled else { return }
+            for show in list ?? [] { result[show.id] = show }
+            shows = result.values.sorted { $0.start < $1.start }
+        }
+        loading = false
+    }
+    func play(_ station:Station? = nil, from date:Date? = nil, file:URL? = nil, remote:(Listing,URL)? = nil) {
+        guard let url = remote?.1 ?? file ?? station?.url else { return }
+        streamRequest?.cancel()
+        resolving = nil
+        episode = remote?.0
+        drag = nil
+        local = file
+        playing = station
+        pending = date
+        wantsPlay = true
+        player.replaceCurrentItem(with:AVPlayerItem(url:url))
+        if date == nil { player.play() }
+    }
+    func seek(_ seconds:Double) {
+        guard let range else { return }
+        player.seek(to:CMTime(seconds:range.start.seconds + min(length,max(0,seconds)),preferredTimescale:600))
+    }
+    func toggle() {
+        if wantsPlay { player.pause() }
+        else {
+            if !live && position >= length-0.3 { seek(0) }
+            player.play()
+        }
+        wantsPlay.toggle()
+    }
+    func tick() {
+        now = Date()
+        if let item = player.currentItem {
+            if item.status == .failed {
+                message = item.error?.localizedDescription ?? "Stream unavailable. Try the BBC directory."
+                player.replaceCurrentItem(with:nil)
+                pending = nil
+                wantsPlay = false
+            } else if let date = pending, item.status == .readyToPlay && length > 0 {
+                pending = nil
+                seek(position + date.timeIntervalSince(clock))
+                if wantsPlay { player.play() }
+            } else if !live && player.rate == 0 && length > 0 && position >= length-0.3 {
+                wantsPlay = false
+            }
+        }
+        for job in queue where job.start <= now && !active.contains(job.id) {
+            active.insert(job.id)
+            Task {
+                do {
+                    let created = try await Recorder.save(job)
+                    finish(job,created:created,success:true)
+                } catch {
+                    message = "\(job.title) — \(error.localizedDescription)"
+                    finish(job,created:false,success:false)
+                }
+            }
+        }
+    }
+}

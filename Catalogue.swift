@@ -1,0 +1,216 @@
+import Foundation
+import Combine
+
+struct Listing: Decodable, Identifiable {
+    struct Titles: Decodable { let primary: String; let secondary: String? }
+    struct Label: Decodable { let label: String? }
+    struct Network: Decodable { let short_title: String? }
+    struct Summary: Decodable { let short: String? }
+    let id: String
+    let titles: Titles
+    let image_url: String?
+    let network: Network?
+    let duration, release, availability: Label?
+    let synopses: Summary?
+    var title: String { titles.secondary ?? titles.primary }
+    var image: URL? {
+        image_url.flatMap { URL(string:$0.replacingOccurrences(of:"{recipe}",with:"320x180")) }
+    }
+    var detail: String {
+        [network?.short_title,release?.label,duration?.label,availability?.label].compactMap{$0}.joined(separator:"  ·  ")
+    }
+}
+
+enum BBC {
+    struct Channel:Codable,Identifiable { let id, short_title:String }
+    struct Directory:Decodable { let data:[Channel] }
+    static func networks() async throws -> Directory {
+        try await fetch(URL(string:"https://rms.api.bbc.co.uk/v2/networks?limit=100")!)
+    }
+    struct Page: Decodable { let total: Int; let data: [Listing] }
+    struct Results: Decodable {
+        struct Module: Decodable {
+            let id: String
+            let data: [Listing]?
+        }
+        let data: [Module]
+        var series: [Listing] { data.first { $0.id == "container_search" }?.data ?? [] }
+        var episodes: [Listing] { data.first { $0.id == "playable_search" }?.data ?? [] }
+    }
+    static func fetch<T:Decodable>(_ url:URL, reload:Bool = false) async throws -> T {
+        let request = URLRequest(url:url,cachePolicy:reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy)
+        let (body,response) = try await URLSession.shared.data(for:request)
+        if (response as? HTTPURLResponse)?.statusCode == 403,
+           let reason = try? JSONDecoder().decode([String:String].self,from:body), reason["result"] == "geolocation" {
+            throw NSError(domain:"Relay",code:3,userInfo:[NSLocalizedDescriptionKey:"The BBC restricts this episode in your region."])
+        }
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONDecoder().decode(T.self,from:body)
+    }
+    static func search(_ query:String) async throws -> Results {
+        var url = URLComponents(string:"https://rms.api.bbc.co.uk/v2/experience/inline/search")!
+        url.queryItems = [URLQueryItem(name:"q",value:query)]
+        return try await fetch(url.url!)
+    }
+    static func episodes(_ id:String, offset:Int) async throws -> Page {
+        var url = URLComponents(string:"https://rms.api.bbc.co.uk/v2/programmes/playable?sort=sequential&type=episode&limit=30")!
+        if id.hasPrefix("network:") {
+            url.queryItems = [URLQueryItem(name:"network",value:String(id.dropFirst(8))),
+                              URLQueryItem(name:"limit",value:"30"),URLQueryItem(name:"offset",value:String(offset))]
+        } else { url.queryItems?.append(contentsOf:[URLQueryItem(name:"container",value:id),URLQueryItem(name:"offset",value:String(offset))]) }
+        return try await fetch(url.url!,reload:true)
+    }
+    static func stream(_ episode:Listing) async throws -> URL {
+        struct Selection:Decodable {
+            struct Media:Decodable {
+                struct Connection:Decodable { let transferFormat, href:String? }
+                let kind:String?
+                let connection:[Connection]?
+            }
+            let media:[Media]?
+        }
+        guard episode.id.allSatisfy({ $0.isLetter || $0.isNumber }),
+              let url = URL(string:"https://open.live.bbc.co.uk/mediaselector/6/select/version/2.0/mediaset/pc/vpid/\(episode.id)/format/json") else { throw URLError(.badURL) }
+        let response:Selection = try await fetch(url)
+        for media in response.media ?? [] where media.kind == "audio" {
+            for link in media.connection ?? [] where link.transferFormat == "hls" {
+                if let href = link.href, let address = URL(string:href), address.scheme == "https" { return address }
+            }
+        }
+        throw NSError(domain:"Relay",code:2,userInfo:[NSLocalizedDescriptionKey:"BBC audio is unavailable here or has expired."])
+    }
+}
+
+@MainActor final class Catalogue: ObservableObject {
+    static let featured = ("b03hjfww","Radio 1’s Chillest Show with Sian Eleri")
+    @Published var networks = [BBC.Channel]()
+    @Published var query = ""
+    @Published var selection: (String,String)?
+    @Published var series = [Listing]()
+    @Published var episodes = [Listing]()
+    @Published var total = 0
+    @Published var busy = false
+    @Published var error: String?
+    private var request: Task<Void,Never>?
+    private var searchTerm = ""
+    var canReturn: Bool { selection != nil && !searchTerm.isEmpty }
+
+    @Published var showingFavourites = true
+    @Published var picking = false
+    @Published var filter = ""
+    @Published var directoryError = false
+    @Published private(set) var favourites: [BBC.Channel]
+    @Published private(set) var feeds = [String:BBC.Page]()
+    @Published private(set) var updated = [String:Date]()
+    @Published private(set) var failed = Set<String>()
+    @Published private(set) var fetching = false
+    @Published private(set) var completed = 0
+    private let defaults: UserDefaults
+    private let loadStation: @Sendable (String) async throws -> BBC.Page
+
+    init(defaults:UserDefaults = .standard,
+         loadStation:@escaping @Sendable (String) async throws -> BBC.Page = {
+             try await BBC.episodes("network:" + $0,offset:0)
+         }) {
+        self.defaults = defaults
+        self.loadStation = loadStation
+        favourites = (try? JSONDecoder().decode([BBC.Channel].self,from:defaults.data(forKey:"demandStations") ?? Data())) ?? []
+    }
+
+    func directory() async {
+        guard networks.isEmpty else { return }
+        directoryError = false
+        do {
+            networks = try await BBC.networks().data
+            directoryError = networks.isEmpty
+        } catch { directoryError = true }
+    }
+
+    func toggle(_ station:BBC.Channel) {
+        guard !fetching else { return }
+        if favourites.contains(where:{ $0.id == station.id }) {
+            favourites.removeAll { $0.id == station.id }
+            feeds[station.id] = nil
+            updated[station.id] = nil
+            failed.remove(station.id)
+        } else {
+            favourites.append(station)
+        }
+        defaults.set(try? JSONEncoder().encode(favourites),forKey:"demandStations")
+    }
+
+    func fetchFavourites() async {
+        guard !fetching, !favourites.isEmpty else { return }
+        fetching = true
+        completed = 0
+        failed = []
+        defer { fetching = false }
+        let loader = loadStation
+        var remaining = favourites.map(\.id).makeIterator()
+        await withTaskGroup(of:(String,BBC.Page?).self) { group in
+            func enqueue(_ id:String) {
+                group.addTask { (id,try? await loader(id)) }
+            }
+            for _ in 0..<4 {
+                if let id = remaining.next() { enqueue(id) }
+            }
+            for await (id,page) in group {
+                guard !Task.isCancelled else { break }
+                if let page {
+                    feeds[id] = page
+                    updated[id] = Date()
+                } else {
+                    failed.insert(id)
+                }
+                completed += 1
+                if let next = remaining.next() { enqueue(next) }
+            }
+        }
+    }
+
+    func search() {
+        searchTerm = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        open(searchTerm.isEmpty ? Self.featured : nil)
+    }
+    func open(_ show:(String,String)?) {
+        showingFavourites = false
+        selection = show
+        if let key = show?.0, key.hasPrefix("network:"), let page = feeds[String(key.dropFirst(8))] {
+            request?.cancel()
+            error = nil
+            busy = false
+            series = []
+            episodes = page.data
+            total = page.total
+            return
+        }
+        load()
+    }
+    func load(more:Bool = false) {
+        request?.cancel()
+        busy = true
+        error = nil
+        if !more { series = []; episodes = []; total = 0 }
+        request = Task {
+            defer { if !Task.isCancelled { busy = false } }
+            do {
+                if let show = selection {
+                    let page = try await BBC.episodes(show.0,offset:episodes.count)
+                    try Task.checkCancellation()
+                    total = page.data.isEmpty ? episodes.count : page.total
+                    episodes += page.data
+                } else {
+                    let hits = try await BBC.search(searchTerm)
+                    try Task.checkCancellation()
+                    series = hits.series
+                    episodes = hits.episodes
+                    total = episodes.count
+                }
+            } catch {
+                if !Task.isCancelled { self.error = "Couldn’t load the BBC catalogue. Try again." }
+            }
+        }
+    }
+}

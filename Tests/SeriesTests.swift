@@ -1,0 +1,40 @@
+import Foundation
+
+@main struct SeriesTests {
+    static func main() throws {
+        let now = Date()
+        func airing(_ pid:String,_ episode:String,_ seconds:Double,_ station:String = "bbc_radio_fourfm") -> Show {
+            Show(pid:pid,service_id:station,start:now.addingTimeInterval(seconds),end:now.addingTimeInterval(seconds+600),
+                 programme:.init(id:episode,ancestors:[.init(type:"brand",id:"abc")],
+                                 titles:.init(primary:pid,secondary:nil),images:nil,synopses:nil))
+        }
+        let first = airing("1","a",60)
+        let second = airing("2","b",90)
+        let rows = [airing("0","past",-30),first,second,airing("3","a",120),airing("4","c",90,"bbc_6music")]
+        var sub = Subscription(id:first.seriesID,title:first.title,service:first.service_id,since:now,limit:7)
+        sub.update(rows,manual:[second],active:[],now:now)
+        precondition(sub.pending.map(\.pid) == ["1"])
+        sub = try JSONDecoder().decode(Subscription.self,from:JSONEncoder().encode(sub))
+        sub.seen.insert("a")
+        sub.skipped.insert(second.id)
+        sub.update(rows,manual:[],active:[],now:now)
+        precondition(sub.pending.isEmpty)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        for i in 0..<32 {
+            let url = folder.appendingPathComponent(String(i))
+            try Data().write(to:url)
+            if i != 0 { sub.copies.append(.init(url,start:now.addingTimeInterval(Double(i)))!) }
+        }
+        sub = try JSONDecoder().decode(Subscription.self,from:JSONEncoder().encode(sub))
+        for limit in [0,30,14,7] {
+            sub.limit = limit
+            try sub.prune { try FileManager.default.removeItem(at:$0) }
+            precondition(sub.copies.count == (limit == 0 ? 31 : limit))
+            precondition(FileManager.default.fileExists(atPath:folder.appendingPathComponent("0").path))
+        }
+        precondition(sub.copies.last?.url.lastPathComponent == "25")
+        print("Series tests passed")
+    }
+}

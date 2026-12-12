@@ -1,0 +1,290 @@
+import Combine
+import SwiftUI
+import AVFoundation
+
+@main struct Relay: App {
+    @StateObject var radio = Radio()
+    var body: some Scene {
+        Window("Relay",id:"radio") {
+            Home(r:radio).preferredColorScheme(.dark)
+                .frame(minWidth:880,minHeight:620)
+                .onAppear { NSApp.activate(ignoringOtherApps:true) }
+        }.defaultSize(width:1080,height:760).windowStyle(.hiddenTitleBar)
+    }
+}
+
+let orange = Color(red:1,green:0.38,blue:0.12)
+let ink = Color(white:0.065)
+func time(_ date: Date) -> String { date.formatted(date:.omitted,time:.shortened) }
+func elapsed(_ value: Double) -> String { String(format:"%d:%02d",Int(value)/60,Int(value)%60) }
+
+struct Home: View {
+    @ObservedObject var r: Radio
+    @StateObject var catalogue = Catalogue()
+    @AppStorage("recordingNotice") var accepted = false
+    let tick = Timer.publish(every:0.5,on:.main,in:.common).autoconnect()
+    var body: some View {
+        VStack(spacing:0) {
+            HStack(spacing:0) {
+                sidebar
+                if r.library { recordings } else if r.onDemand { demand } else { guide }
+            }
+            Divider()
+            player
+        }.background(ink).tint(orange).buttonStyle(.plain)
+        .onReceive(tick) { _ in r.tick() }
+        .task(id:r.subscriptions.map(\.id)) {
+            while !Task.isCancelled {
+                await r.scan()
+                try? await Task.sleep(for:.seconds(600))
+            }
+        }
+        .task(id:r.station) {
+            while !Task.isCancelled {
+                await r.load()
+                try? await Task.sleep(for:.seconds(600))
+            }
+        }
+        .alert("Relay",isPresented:Binding(get:{r.message != nil},set:{if !$0 { r.message = nil }})) {
+            Button("OK") {}
+        } message:{ Text(r.message ?? "") }
+        .alert("Save this programme?",isPresented:Binding(get:{r.confirm != nil},set:{if !$0 { r.confirm = nil }}),presenting:r.confirm) { show in
+            Button("Save") { accepted = true; r.jobs.append(show) }
+            Button("Cancel",role:.cancel) {}
+        } message:{ _ in Text("Only record where permitted. Keep Relay open and your Mac awake through the end of the programme. Files use about 145 MB per hour in Music/Relay.") }
+    }
+    var sidebar: some View {
+        VStack(alignment:.leading,spacing:14) {
+            Label("Relay",systemImage:"waveform").font(.system(size:26,weight:.black)).foregroundStyle(orange)
+            Button {
+                r.library = false
+                r.onDemand = true
+                catalogue.showingFavourites = true
+            } label:{
+                Label("On demand",systemImage:"play.rectangle.fill")
+                    .font(.headline).foregroundStyle(r.onDemand && !r.library ? orange : .white)
+            }
+            Button { r.refresh(); r.library = true } label:{
+                Label("Recordings  \(r.queue.isEmpty ? "" : String(r.queue.count))",systemImage:"tray.full.fill")
+                    .font(.headline).foregroundStyle(r.library ? orange : .white)
+            }
+            Divider()
+            Text("BBC RADIO").font(.caption.bold()).tracking(2).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing:3) {
+                    ForEach(Station.all) { s in
+                        Button {
+                            if s != r.station { r.shows = []; r.station = s }
+                            r.library = false
+                            r.onDemand = false
+                            r.upcoming = false
+                            r.query = ""
+                        } label:{
+                            HStack {
+                                Text(s.badge).font(.system(size:14,weight:.black)).foregroundStyle(.black)
+                                    .frame(width:29,height:29).background(s.color,in:Circle())
+                                Text(s.name).font(.system(size:13,weight:.semibold))
+                                Spacer()
+                                if s == r.playing { Image(systemName:"waveform").foregroundStyle(orange) }
+                            }.padding(6).background(.white.opacity(s == r.station && !r.library && !r.onDemand ? 0.12 : 0),in:RoundedRectangle(cornerRadius:8)).contentShape(Rectangle())
+                        }
+                    }
+                }
+            }
+            Link("BBC station directory ↗",destination:URL(string:"https://help.bbc.com/hc/en-us/articles/42652680528659-Update-on-access-to-BBC-Sounds-outside-the-UK")!).font(.caption)
+        }.padding(16).padding(.top,16).frame(width:215).background(Color(white:0.105))
+    }
+    var guide: some View {
+        VStack(alignment:.leading,spacing:18) {
+            HStack {
+                Text("BBC " + r.station.name).font(.title.bold())
+                Spacer()
+                Text("Local time  ·  " + time(r.now)).foregroundStyle(.secondary)
+            }
+            ZStack(alignment:.leading) {
+                r.station.color.opacity(0.35)
+                if let show = r.current {
+                    AsyncImage(url:show.image) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder:{ Color.clear }
+                    .frame(maxWidth:.infinity,maxHeight:226).clipped()
+                }
+                LinearGradient(colors:[.black.opacity(0.95),.black.opacity(0.65),.clear],startPoint:.leading,endPoint:.trailing)
+                VStack(alignment:.leading,spacing:10) {
+                    Text("●  ON AIR   " + (r.current.map { time($0.start) + " – " + time($0.end) } ?? "")).font(.caption.bold()).foregroundStyle(orange)
+                    Text(r.current?.title ?? r.station.name).font(.system(size:31,weight:.bold)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(r.current?.programme.synopses?.short ?? "BBC international stream").lineLimit(2).frame(maxWidth:410,alignment:.leading)
+                    HStack(spacing:18) {
+                        Button { r.play(r.station) } label:{
+                            Label("Listen live",systemImage:"play.fill").padding(.horizontal,18).padding(.vertical,10).background(orange,in:Capsule()).foregroundStyle(.black)
+                        }
+                        if let show = r.current, r.recent.contains(where:{$0.id == show.id}) {
+                            Button { r.play(r.station,from:show.start) } label:{ Label("From start",systemImage:"arrow.counterclockwise") }
+                        }
+                    }.font(.headline)
+                }.padding(24)
+            }.frame(height:226).clipShape(RoundedRectangle(cornerRadius:14))
+            HStack(spacing:22) {
+                ForEach([false,true],id:\.self) { value in
+                    Button(value ? "Coming up" : "Listen again") { r.upcoming = value }
+                        .font(.title3.bold()).foregroundStyle(r.upcoming == value ? orange : .secondary)
+                }
+                Spacer()
+                TextField("Find a show",text:$r.query).textFieldStyle(.roundedBorder).frame(width:165)
+            }
+            ScrollView {
+                LazyVStack(spacing:0) {
+                    let rows = (r.upcoming ? r.future : r.recent).filter { r.query.isEmpty || $0.title.localizedCaseInsensitiveContains(r.query) }
+                    if rows.isEmpty { Text(r.loading ? "Loading schedule…" : "No matching shows in this window. Live listening is still available.").padding() }
+                    ForEach(rows) { show in
+                        HStack(spacing:14) {
+                            VStack(alignment:.leading) {
+                                Text(time(show.start)).monospacedDigit()
+                                if !Calendar.current.isDateInToday(show.start) { Text(show.start,format:.dateTime.weekday()).foregroundStyle(.secondary) }
+                            }.frame(width:76,alignment:.leading)
+                            if !r.upcoming {
+                                Button { r.play(r.station,from:show.start) } label:{
+                                    Image(systemName:"play.circle.fill").font(.title).foregroundStyle(.white)
+                                }.help("Listen from the start")
+                            }
+                            VStack(alignment:.leading,spacing:4) {
+                                Text(show.title).font(.headline)
+                                Text([show.programme.titles.secondary,"\(Int(show.end.timeIntervalSince(show.start)/60)) min"].compactMap{$0}.joined(separator:"  ·  ")).foregroundStyle(.secondary)
+                            }.lineLimit(1)
+                            Spacer()
+                            let queued = r.queue.contains { $0.id == show.id }
+                            seriesMenu(show)
+                            let saved = r.files.contains(show.file)
+                            Button(saved ? "Saved" : queued ? "In queue" : r.upcoming ? "Schedule" : "Save") {
+                                if accepted { r.jobs.append(show) } else { r.confirm = show }
+                            }.disabled(queued || saved).padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.1),in:Capsule())
+                        }.padding(.vertical,11)
+                        Divider()
+                    }
+                }
+            }.id("\(r.station.id)-\(r.upcoming)")
+        }.padding(26).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+    }
+    var recordings: some View {
+        VStack(alignment:.leading,spacing:20) {
+            HStack {
+                Text("Recordings").font(.largeTitle.bold())
+                Spacer()
+                Button("Open in Finder ↗") { NSWorkspace.shared.open(Radio.folder) }.foregroundStyle(orange)
+            }
+            Text("Keep Relay open and your Mac awake for scheduled shows.").foregroundStyle(.secondary)
+            ScrollView {
+                seriesList
+                ForEach(r.queue) { job in
+                    HStack {
+                        VStack(alignment:.leading) {
+                            Text(job.title).font(.headline)
+                            Text(job.station.name + " · " + job.start.formatted()).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if r.active.contains(job.id) { Text("● Recording").foregroundStyle(orange) }
+                        else { Button("Cancel") { r.cancel(job) } }
+                    }.padding(.vertical,10)
+                    Divider()
+                }
+                if r.files.isEmpty { Text("Saved programmes will appear here.").padding(30) }
+                ForEach(r.files,id:\.self) { file in
+                    HStack {
+                        Button { r.play(file:file) } label:{
+                            Label(file.deletingPathExtension().lastPathComponent,systemImage:"play.circle.fill").font(.headline)
+                        }
+                        Spacer()
+                        Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label:{ Image(systemName:"folder") }
+                    }.padding(.vertical,12)
+                    Divider()
+                }
+            }
+        }.padding(28).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+    }
+    var player: some View {
+        HStack(spacing:18) {
+            VStack(alignment:.leading,spacing:4) {
+                Text(r.episode?.title ?? r.local?.deletingPathExtension().lastPathComponent ?? r.playing?.name ?? "Ready to listen").font(.headline).lineLimit(1)
+                Text(r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
+            }.frame(width:160,alignment:.leading)
+            Button { r.seek(r.position-30) } label:{ Image(systemName:"gobackward.30").font(.title2) }
+            Button {
+                if r.player.currentItem == nil { r.play(r.station) } else { r.toggle() }
+            } label:{ Image(systemName:r.wantsPlay ? "pause.circle.fill" : "play.circle.fill").font(.system(size:42)).foregroundStyle(orange) }
+            Button { r.seek(r.position+30) } label:{ Image(systemName:"goforward.30").font(.title2) }
+            VStack(spacing:3) {
+                Slider(value:Binding(get:{ r.drag ?? r.position },set:{r.drag = $0}),in:0...max(1,r.length)) { editing in
+                    if !editing,let value = r.drag { r.seek(value); r.drag = nil }
+                }.disabled(r.length == 0)
+                if r.length > 0 {
+                    HStack {
+                        Text(r.live ? time(r.clock.addingTimeInterval(-r.position)) : "0:00")
+                        Spacer()
+                        if let drag = r.drag { Text(r.live ? time(r.clock.addingTimeInterval(drag-r.position)) : elapsed(drag)).foregroundStyle(orange) }
+                        Spacer()
+                        Text(r.live ? time(r.clock.addingTimeInterval(r.length-r.position)) : elapsed(r.length))
+                    }.font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let station = r.playing {
+                Button("● LIVE") { r.seek(r.length); if !r.wantsPlay { r.toggle() } }.foregroundStyle(orange).help("Return to live " + station.name)
+            }
+            Image(systemName:"speaker.wave.2.fill")
+            Slider(value:Binding(get:{Double(r.player.volume)},set:{r.player.volume = Float($0)})).frame(width:84)
+        }.padding(.horizontal,24).frame(height:83).background(Color(white:0.12))
+    }
+}
+
+extension Home {
+    func seriesMenu(_ show:Show) -> some View {
+        let subscribed = r.subscriptions.contains { $0.id == show.seriesID }
+        return Menu {
+            if subscribed {
+                Button("Manage in Recordings") { r.refresh(); r.library = true }
+            } else {
+                Text("Record future episodes on " + show.station.name)
+                Text("Keep Relay open and Mac awake. Only record where permitted.")
+                Text("Older automatic recordings move to Trash.")
+                ForEach([0,7,14,30],id:\.self) { limit in
+                    Button(limit == 0 ? "Keep all episodes" : "Keep latest \(limit)") {
+                        r.subscribe(show,limit:limit)
+                    }
+                }
+            }
+        } label: {
+            Text(subscribed ? "Subscribed" : "Record series").foregroundStyle(orange)
+        }.menuStyle(.borderlessButton).fixedSize()
+    }
+
+    var seriesList: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Series subscriptions").font(.title3.bold())
+            if r.subscriptions.isEmpty {
+                Text("Choose Record series beside a programme to save future episodes.").foregroundStyle(.secondary)
+            } else {
+                Text("Limits move older automatic recordings to Trash after the next save.").foregroundStyle(.secondary)
+                ForEach($r.subscriptions) { $item in
+                    HStack {
+                        VStack(alignment:.leading) {
+                            Text(item.title).font(.headline)
+                            Text((Station.all.first { $0.id == item.service }?.name ?? "") + " · " +
+                                 (item.pending.first.map { $0.start.formatted() } ?? "Waiting for next episode"))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Picker("Keep",selection:$item.limit) {
+                            Text("All").tag(0)
+                            ForEach([7,14,30],id:\.self) { Text("Latest \($0)").tag($0) }
+                        }.frame(width:145)
+                        Button("Unsubscribe") {
+                            let key = item.id
+                            r.subscriptions.removeAll { $0.id == key }
+                        }.foregroundStyle(orange)
+                    }
+                }
+            }
+            Divider()
+            Text("Recording queue and library").font(.title3.bold())
+        }.frame(maxWidth:.infinity,alignment:.leading).padding(.bottom,12)
+    }
+}

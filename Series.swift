@@ -1,0 +1,116 @@
+import Foundation
+
+extension Show {
+    var seriesID: String {
+        let ancestors = programme.ancestors ?? []
+        let parent = ancestors.first { $0.type == "brand" } ?? ancestors.first { $0.type == "series" }
+        return service_id + ":" + (parent?.id ?? "title:" + title.lowercased())
+    }
+    var episodeID: String { programme.id ?? pid }
+}
+
+struct Subscription: Identifiable, Codable {
+    let id, title, service: String
+    let since: Date
+    var limit: Int
+    var pending = [Show]()
+    var seen = Set<String>()
+    var skipped = Set<String>()
+    var copies = [Copy]()
+    struct Copy: Codable {
+        let url: URL
+        let start: Date
+        let created: Date
+        init?(_ url: URL, start: Date) {
+            guard let date = try? url.resourceValues(forKeys:[.creationDateKey]).creationDate else { return nil }
+            self.url = url
+            self.start = start
+            created = date
+        }
+        var unchanged: Bool {
+            (try? url.resourceValues(forKeys:[.creationDateKey]).creationDate) == created
+        }
+    }
+
+    mutating func update(_ listings:[Show], manual:[Show], active:Set<String>, now:Date) {
+        var reserved = seen.union(manual.filter { $0.seriesID == id }.map(\.episodeID))
+        var selected = pending.filter { active.contains($0.id) }
+        reserved.formUnion(selected.map(\.episodeID))
+        let fresh = Set(listings.map(\.id))
+        let old = pending.filter { !fresh.contains($0.id) }
+        for show in (old + listings).sorted(by: { $0.start < $1.start })
+        where show.seriesID == id && show.start >= since && show.start > now.addingTimeInterval(-21480)
+            && !skipped.contains(show.id) && !reserved.contains(show.episodeID) {
+            selected.append(show)
+            reserved.insert(show.episodeID)
+        }
+        pending = selected
+    }
+
+    mutating func prune(trash:(URL) throws -> Void) throws {
+        guard limit > 0 else { return }
+        copies = copies.filter(\.unchanged).sorted { $0.start > $1.start }
+        while copies.count > limit, let last = copies.last {
+            try trash(last.url)
+            copies.removeLast()
+        }
+    }
+}
+
+extension Radio {
+    var queue: [Show] { (jobs + subscriptions.flatMap(\.pending)).sorted { $0.start < $1.start } }
+    func subscribe(_ show:Show, limit:Int) {
+        guard !subscriptions.contains(where: { $0.id == show.seriesID }) else { return }
+        var item = Subscription(id:show.seriesID,title:show.title,service:show.service_id,since:Date(),limit:limit)
+        item.update(shows,manual:jobs,active:active,now:Date())
+        subscriptions.append(item)
+    }
+    func cancel(_ show:Show) {
+        jobs.removeAll { $0.id == show.id }
+        if let index = subscriptions.firstIndex(where: { $0.id == show.seriesID }) {
+            var item = subscriptions[index]
+            item.skipped.insert(show.id)
+            item.pending.removeAll { $0.id == show.id }
+            subscriptions[index] = item
+        }
+    }
+    func scan() async {
+        let services = Set(subscriptions.map(\.service))
+        for station in Station.all where services.contains(station.id) {
+            var listings = [Show]()
+            for day in [0,1,-1] {
+                guard !Task.isCancelled else { return }
+                if let rows = try? await Show.schedule(station,day:Date().addingTimeInterval(Double(day)*86400)) {
+                    listings += rows
+                }
+            }
+            guard !Task.isCancelled, !listings.isEmpty else { continue }
+            for index in subscriptions.indices where subscriptions[index].service == station.id {
+                var item = subscriptions[index]
+                item.update(listings,manual:jobs,active:active,now:Date())
+                subscriptions[index] = item
+            }
+        }
+    }
+    func finish(_ job:Show, created:Bool, success:Bool) {
+        if let index = subscriptions.firstIndex(where: { $0.id == job.seriesID }) {
+            var item = subscriptions[index]
+            let automatic = item.pending.contains { $0.id == job.id }
+            item.pending.removeAll { $0.id == job.id }
+            if success { item.seen.insert(job.episodeID) }
+            else { item.skipped.insert(job.id) }
+            if automatic && created, let copy = Subscription.Copy(job.file,start:job.start) {
+                item.copies.append(copy)
+                do {
+                    try item.prune { url in
+                        try FileManager.default.trashItem(at:url,resultingItemURL:nil)
+                    }
+                } catch { message = "Couldn’t move older recordings to Trash. " + error.localizedDescription }
+            }
+            subscriptions[index] = item
+        }
+        jobs.removeAll { $0.id == job.id }
+        active.remove(job.id)
+        refresh()
+    }
+}
