@@ -14,16 +14,15 @@ extension Home {
                 }.help("Search BBC Sounds")
             }
             HStack(spacing:10) {
-                Button { catalogue.showingFavourites = true } label: {
-                    Label("Favourites",systemImage:"star.fill").font(.headline)
-                        .foregroundStyle(catalogue.showingFavourites ? orange : .white)
+                Button { catalogue.section = .following } label: {
+                    Label("Following",systemImage:"heart.fill").font(.headline)
+                        .foregroundStyle(catalogue.section == .following ? orange : .white)
                 }
-                Menu("Shows") {
-                    Button("Chillest Show") { catalogue.open(Catalogue.featured) }
-                    Button("Power Down Playlist") { catalogue.open(("p04m6srg","Radio 1’s Power Down Playlist with Sian Eleri")) }
-                    Button("Future Artists") { catalogue.open(("m001y043","Radio 1’s Future Artists with Sian Eleri")) }
-                }.fixedSize()
-                if !catalogue.showingFavourites && catalogue.canReturn {
+                Button { catalogue.section = .stations } label: {
+                    Label("Favourites",systemImage:"star.fill").font(.headline)
+                        .foregroundStyle(catalogue.section == .stations ? orange : .white)
+                }
+                if catalogue.section == .results && catalogue.canReturn {
                     Button { catalogue.open(nil) } label: { Label("Results",systemImage:"chevron.left") }
                 }
                 Spacer()
@@ -33,12 +32,16 @@ extension Home {
                     }
                 }.fixedSize().disabled(catalogue.networks.isEmpty)
                 .task { await catalogue.directory() }
-                if !catalogue.showingFavourites {
+                if catalogue.section == .results {
                 Button { catalogue.load() } label: { Image(systemName:"arrow.clockwise") }.help("Refresh catalogue")
                 }
             }
             Divider()
-            if catalogue.showingFavourites { favouritesView } else { catalogueResults }
+            switch catalogue.section {
+            case .stations: favouritesView
+            case .following: followingView
+            case .results: catalogueResults
+            }
         }.padding(26).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
     }
 
@@ -48,23 +51,32 @@ extension Home {
                     if !catalogue.series.isEmpty {
                         Text("Shows").font(.title2.bold())
                         ForEach(catalogue.series) { show in
-                            Button {
-                                catalogue.open((show.id,show.titles.primary))
-                            } label: {
-                                HStack(spacing:14) {
-                                    artwork(show,width:85)
-                                    VStack(alignment:.leading,spacing:4) {
-                                        Text(show.titles.primary).font(.headline)
-                                        Text(show.network?.short_title ?? "BBC").foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName:"chevron.right").foregroundStyle(orange)
-                                }.contentShape(Rectangle())
+                            HStack {
+                                Button {
+                                    catalogue.open((show.id,show.titles.primary))
+                                } label: {
+                                    HStack(spacing:14) {
+                                        artwork(show,width:85)
+                                        VStack(alignment:.leading,spacing:4) {
+                                            Text(show.titles.primary).font(.headline)
+                                            Text(show.network?.short_title ?? "BBC").foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Image(systemName:"chevron.right").foregroundStyle(orange)
+                                    }.contentShape(Rectangle())
+                                }
+                                followButton(show.id,show.titles.primary)
                             }
                         }
                         Divider()
                     }
-                    Text(catalogue.selection?.1 ?? "Episodes").font(.title2.bold())
+                    HStack {
+                        Text(catalogue.selection?.1 ?? "Episodes").font(.title2.bold())
+                        Spacer()
+                        if let show = catalogue.selection, !show.0.hasPrefix("network:") {
+                            followButton(show.0,show.1)
+                        }
+                    }
                     if !catalogue.episodes.isEmpty {
                         Text(catalogue.selection == nil ? "Matching episodes" : "\(catalogue.total) listed · Playback depends on availability in your region")
                             .foregroundStyle(.secondary)
@@ -104,7 +116,7 @@ extension Home {
                 artwork(item,width:128)
                 VStack(alignment:.leading,spacing:5) {
                     Text(item.title).font(.headline).lineLimit(2)
-                    if (catalogue.showingFavourites || (catalogue.selection?.0.hasPrefix("network:") ?? true)) && item.title != item.titles.primary { Text(item.titles.primary).lineLimit(1) }
+                    if (catalogue.section == .stations || (catalogue.selection?.0.hasPrefix("network:") ?? true)) && item.title != item.titles.primary { Text(item.titles.primary).lineLimit(1) }
                     if let text = item.synopses?.short { Text(text).lineLimit(2).foregroundStyle(.secondary) }
                     Text(item.detail).font(.caption).foregroundStyle(orange)
                 }
@@ -116,5 +128,60 @@ extension Home {
                 }
             }.contentShape(Rectangle())
         }
+    }
+}
+
+extension Home {
+    func followButton(_ id:String,_ title:String) -> some View {
+        let followed = catalogue.followed.contains { $0.id == id }
+        return Button { catalogue.toggleShow(id,title:title) } label: {
+            Label(followed ? "Following" : "Follow",systemImage:followed ? "heart.fill" : "heart")
+                .font(.headline).foregroundStyle(followed ? orange : .white)
+                .padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.09),in:Capsule())
+        }.fixedSize().help((followed ? "Unfollow " : "Follow ") + title)
+    }
+
+    var followingView: some View {
+        VStack(alignment:.leading,spacing:16) {
+            if catalogue.followed.isEmpty {
+                ContentUnavailableView("Follow your favourite shows",systemImage:"heart",
+                    description:Text("Search above and choose Follow beside a show. Its latest episode will appear here."))
+            } else {
+                HStack {
+                    Text("Latest from your shows").font(.title2.bold())
+                    Spacer()
+                    if catalogue.refreshing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button { Task { await catalogue.refreshShows() } } label:{
+                            Label("Refresh",systemImage:"arrow.clockwise").foregroundStyle(orange)
+                        }
+                    }
+                }
+                ScrollView {
+                    LazyVStack(alignment:.leading,spacing:12) {
+                        ForEach(catalogue.followed) { show in
+                            HStack {
+                                Button { catalogue.open((show.id,show.title)) } label: {
+                                    HStack {
+                                        Text(show.title).font(.title3.bold()).lineLimit(2)
+                                        Image(systemName:"chevron.right").foregroundStyle(orange)
+                                    }
+                                }.help("Browse all episodes")
+                                Spacer()
+                                followButton(show.id,show.title)
+                            }
+                            if catalogue.followingErrors.contains(show.id) {
+                                Text("Couldn’t update this show. Try Refresh.").foregroundStyle(orange)
+                            } else if catalogue.latest[show.id] == nil {
+                                Text(catalogue.refreshing ? "Checking for episodes…" : "No episodes available.").foregroundStyle(.secondary)
+                            }
+                            if let item = catalogue.latest[show.id] { episodeRow(item) }
+                            Divider().padding(.vertical,5)
+                        }
+                    }
+                }
+            }
+        }.task { await catalogue.refreshShows() }
     }
 }

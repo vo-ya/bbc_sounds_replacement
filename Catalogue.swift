@@ -84,7 +84,49 @@ enum BBC {
 }
 
 @MainActor final class Catalogue: ObservableObject {
-    static let featured = ("b03hjfww","Radio 1’s Chillest Show with Sian Eleri")
+    enum Section { case following, stations, results }
+    struct Followed: Codable, Identifiable {
+        let id, title: String
+    }
+    @Published var section = Section.stations
+    @Published private(set) var followed: [Followed]
+    @Published private(set) var latest = [String:Listing]()
+    @Published private(set) var followingErrors = Set<String>()
+    @Published private(set) var refreshing = false
+
+    var home: Section { followed.isEmpty ? .stations : .following }
+
+    func toggleShow(_ id:String, title:String) {
+        if followed.contains(where:{ $0.id == id }) {
+            followed.removeAll { $0.id == id }
+            latest[id] = nil
+            followingErrors.remove(id)
+        } else {
+            followed.append(Followed(id:id,title:title))
+        }
+        defaults.set(try? JSONEncoder().encode(followed),forKey:"followedShows")
+    }
+
+    func refreshShows(loader:@Sendable (String) async throws -> BBC.Page = {
+        try await BBC.episodes($0,offset:0)
+    }) async {
+        let key = UUID()
+        refreshID = key
+        refreshing = true
+        defer { if refreshID == key { refreshing = false } }
+        for show in followed {
+            let page = try? await loader(show.id)
+            guard !Task.isCancelled, key == refreshID else { return }
+            guard followed.contains(where:{ $0.id == show.id }) else { continue }
+            if let page {
+                latest[show.id] = page.data.first
+                followingErrors.remove(show.id)
+            } else {
+                followingErrors.insert(show.id)
+            }
+        }
+    }
+    private var refreshID = UUID()
     @Published var networks = [BBC.Channel]()
     @Published var query = ""
     @Published var selection: (String,String)?
@@ -97,7 +139,6 @@ enum BBC {
     private var searchTerm = ""
     var canReturn: Bool { selection != nil && !searchTerm.isEmpty }
 
-    @Published var showingFavourites = true
     @Published var picking = false
     @Published var filter = ""
     @Published var directoryError = false
@@ -115,6 +156,7 @@ enum BBC {
              try await BBC.episodes("network:" + $0,offset:0)
          }) {
         self.defaults = defaults
+        followed = (try? JSONDecoder().decode([Followed].self,from:defaults.data(forKey:"followedShows") ?? Data())) ?? []
         self.loadStation = loadStation
         favourites = (try? JSONDecoder().decode([BBC.Channel].self,from:defaults.data(forKey:"demandStations") ?? Data())) ?? []
     }
@@ -172,10 +214,10 @@ enum BBC {
 
     func search() {
         searchTerm = query.trimmingCharacters(in:.whitespacesAndNewlines)
-        open(searchTerm.isEmpty ? Self.featured : nil)
+        if searchTerm.isEmpty { section = home } else { open(nil) }
     }
     func open(_ show:(String,String)?) {
-        showingFavourites = false
+        section = .results
         selection = show
         if let key = show?.0, key.hasPrefix("network:"), let page = feeds[String(key.dropFirst(8))] {
             request?.cancel()

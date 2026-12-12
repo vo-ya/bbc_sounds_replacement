@@ -38,7 +38,11 @@ Open **On demand → Choose stations**, star the stations you want and click **D
 
 **Fetch** loads up to 30 listings per favourite and previews the first three. **All episodes** opens the list with more pages available. **Refresh** updates your selections together. If a station fails to refresh, its previous results stay visible. After restarting Relay, click **Fetch** to reload the listings.
 
-Search for a programme and press Return, browse **Stations**, or use **Shows** for shortcuts to Sian Eleri’s *Chillest Show*, *Power Down Playlist* and *Future Artists*.
+Search for a show and press **Follow** beside its title. Relay opens **Following** at launch once you follow a show. Click an episode to play it, click the show title to browse the full list, or click **Following** beside the title to unfollow. The list updates when opened and when you choose **Refresh**. Following a show does not schedule recordings.
+
+![Latest episodes from three followed shows](docs/screenshots/following.png)
+
+Browse **Stations** or enter a show name and press Return. Select a show for its episode list. **Load more episodes** retrieves the next page. Click an episode to play or pause it and use the timeline or 30-second controls to seek.
 
 ![Four episodes of Radio 1’s Chillest Show with Sian Eleri, with BICEP Chill Mix playing](docs/screenshots/episodes.png)
 

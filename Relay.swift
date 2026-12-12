@@ -32,6 +32,12 @@ struct Home: View {
             Divider()
             player
         }.background(ink).tint(orange).buttonStyle(.plain)
+        .onAppear {
+            if !catalogue.followed.isEmpty {
+                catalogue.section = .following
+                r.onDemand = true
+            }
+        }
         .onReceive(tick) { _ in r.tick() }
         .task(id:r.subscriptions.map(\.id)) {
             while !Task.isCancelled {
@@ -59,7 +65,7 @@ struct Home: View {
             Button {
                 r.library = false
                 r.onDemand = true
-                catalogue.showingFavourites = true
+                catalogue.section = catalogue.home
             } label:{
                 Label("On demand",systemImage:"play.rectangle.fill")
                     .font(.headline).foregroundStyle(r.onDemand && !r.library ? orange : .white)

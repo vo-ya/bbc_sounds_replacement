@@ -27,7 +27,7 @@ actor SampleLoader {
         let calls = await source.calls
         precondition(calls.sorted() == restored.favourites.map(\.id).sorted())
         restored.open(("network:scotland","Scotland"))
-        precondition(!restored.showingFavourites && restored.total == 1 && !restored.busy)
+        precondition(restored.section == .results && restored.total == 1 && !restored.busy)
         let timestamp = restored.updated["scotland"]
         restored.toggle(stations[1])
         await restored.fetchFavourites()
@@ -39,6 +39,19 @@ actor SampleLoader {
         await restored.fetchFavourites()
         precondition(restored.failed.isEmpty && restored.feeds["scotland"]?.total == 3)
         print("Favourites, manual fetch, refresh and recovery passed")
+        original.toggleShow("show",title:"Test series")
+        let library = Catalogue(defaults:defaults)
+        precondition(library.home == .following && library.followed.map(\.id) == ["show"])
+        let item = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"Test series"}}"#.utf8))
+        await library.refreshShows { _ in BBC.Page(total:1,data:[item]) }
+        precondition(library.latest["show"]?.id == item.id)
+        await library.refreshShows { _ in throw URLError(.timedOut) }
+        precondition(library.followingErrors.contains("show") && library.latest["show"]?.id == item.id)
+        await library.refreshShows { _ in BBC.Page(total:0,data:[]) }
+        precondition(library.latest.isEmpty && library.followingErrors.isEmpty)
+        library.toggleShow("show",title:"Test series")
+        precondition(Catalogue(defaults:defaults).followed.isEmpty && library.home == .stations)
+        print("Follow, restore, update, offline fallback and unfollow passed")
         if CommandLine.arguments.contains("--live") {
             let live = Catalogue(defaults:defaults)
             for station in live.favourites { live.toggle(station) }
