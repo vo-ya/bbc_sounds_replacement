@@ -1,0 +1,187 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
+using LibVLCSharp.Shared;
+
+public partial class MainWindow : Window
+{
+    [STAThread]
+    public static void Main()
+    {
+        try
+        {
+            Core.Initialize();
+            new Application().Run(new MainWindow());
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show("Extract the entire Relay folder before running.\n" + e.GetBaseException().Message, "Relay");
+        }
+    }
+
+    readonly LibVLC vlc = new("--no-video");
+    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    MediaPlayer? player;
+    AudioInput? input;
+    CancellationTokenSource playback = new(), listings = new();
+    Station Current => (Station)Stations.SelectedItem;
+    Show[] shows = [];
+    DateTimeOffset start, refresh;
+    DateTimeOffset Playhead => start.AddMilliseconds(Math.Max(0, player?.Time ?? 0));
+    Show? displayed;
+    bool loading;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Stations.ItemsSource = Station.Load();
+        Stations.SelectedIndex = 0;
+        timer.Tick += (_, _) => Update();
+        timer.Start();
+        Closed += (_, _) =>
+        {
+            timer.Stop();
+            listings.Cancel();
+            listings.Dispose();
+            Stop();
+            playback.Dispose();
+            vlc.Dispose();
+        };
+    }
+
+    void SelectStation(object sender, RoutedEventArgs e)
+    {
+        Heading.Text = Current.Name;
+        shows = [];
+        Recent.ItemsSource = null;
+        Programme.Text = "";
+        LoadSchedule();
+        if (player != null || loading) Play(null);
+        else Status.Text = "Ready";
+    }
+
+    async void LoadSchedule()
+    {
+        listings.Cancel();
+        listings.Dispose();
+        listings = new();
+        var token = listings.Token;
+        refresh = DateTimeOffset.UtcNow.AddMinutes(10);
+        Hint.Text = "Loading schedule…";
+        try
+        {
+            var result = await Radio.Schedule(Current, token);
+            if (token.IsCancellationRequested) return;
+            shows = result;
+            displayed = null;
+            Hint.Text = "Double-click a programme to play from the start. Times are local.";
+            Update();
+        }
+        catch (Exception) when (token.IsCancellationRequested) { }
+        catch (Exception) { Hint.Text = "Schedule unavailable. Live playback is still available."; }
+    }
+
+    void Stop()
+    {
+        playback.Cancel();
+        player?.Stop();
+        player?.Dispose();
+        player = null;
+        input?.Dispose();
+        input = null;
+        loading = false;
+        Toggle.Content = "Play";
+    }
+
+    async void Play(DateTimeOffset? target)
+    {
+        Stop();
+        playback.Dispose();
+        playback = new();
+        var token = playback.Token;
+        Status.Text = "Connecting…";
+        loading = true;
+        Toggle.Content = "Cancel";
+        try
+        {
+            var parts = await Radio.Load(Current, token);
+            if (token.IsCancellationRequested) return;
+            var index = Radio.Position(parts, target);
+            start = parts[index].Start;
+            input = new(new Broadcast(Current, parts, index), token);
+            using var media = new Media(vlc, input);
+            media.AddOption(":demux=ts");
+            player = new MediaPlayer(vlc);
+            if (!player.Play(media)) throw new InvalidOperationException();
+            loading = false;
+            Toggle.Content = "Pause";
+        }
+        catch (Exception) when (token.IsCancellationRequested) { }
+        catch (Exception) { Failed(); }
+    }
+
+    void Failed()
+    {
+        Stop();
+        Status.Text = "Playback failed. Press Play to retry.";
+    }
+
+    void Update()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (now >= refresh) LoadSchedule();
+        var current = shows.LastOrDefault(s => s.Start <= now && now < s.End);
+        if (current != displayed || (current == null && Recent.ItemsSource == null))
+        {
+            displayed = current;
+            Recent.ItemsSource = shows.Where(s => s.Start <= now && s.Start > now.AddHours(-6)).Reverse().ToArray();
+        }
+        var time = player == null ? now : Playhead;
+        Programme.Text = shows.LastOrDefault(s => s.Start <= time && time < s.End)?.Title ?? "";
+        if (player?.State is VLCState.Ended or VLCState.Error) { Failed(); return; }
+        if (player == null) return;
+        var behind = now - time;
+        var live = behind.TotalSeconds < 35;
+        if (!Timeline.IsMouseCaptureWithin && !Timeline.IsKeyboardFocusWithin)
+            Timeline.Value = live ? 0 : -behind.TotalMinutes;
+        Status.Text = player.State switch
+        {
+            VLCState.Paused => "Paused",
+            VLCState.Playing => live ? "●  LIVE" : $"{time.LocalDateTime:HH:mm:ss}   ·   {Math.Ceiling(behind.TotalMinutes)} min behind live",
+            _ => "Connecting…"
+        };
+    }
+
+    void PlayPause(object sender, RoutedEventArgs e)
+    {
+        if (loading) { Stop(); Status.Text = "Ready"; }
+        else if (player == null) Play(null);
+        else
+        {
+            bool resume = player.State == VLCState.Paused;
+            player.SetPause(!resume);
+            Toggle.Content = resume ? "Pause" : "Resume";
+        }
+    }
+
+    void Seek(object sender, RoutedEventArgs e)
+    {
+        if (e is KeyEventArgs k && k.Key is not (Key.Left or Key.Right or Key.Home or Key.End or Key.PageUp or Key.PageDown)) return;
+        Play(Timeline.Value >= 0 ? null : DateTimeOffset.UtcNow.AddMinutes(Timeline.Value));
+        Toggle.Focus();
+    }
+    void Live(object sender, RoutedEventArgs e) => Play(null);
+    void Back(object sender, RoutedEventArgs e) => Play((player == null ? DateTimeOffset.UtcNow : Playhead).AddSeconds(-30));
+    void Forward(object sender, RoutedEventArgs e) => Play(player == null || Playhead.AddSeconds(50) >= DateTimeOffset.UtcNow ? null : Playhead.AddSeconds(30));
+    void Replay(object sender, RoutedEventArgs e)
+    {
+        if (Recent.SelectedItem is Show show) Play(show.Start);
+    }
+    void ReplayKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) Replay(sender, e);
+    }
+}
