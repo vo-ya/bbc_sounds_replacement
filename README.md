@@ -1,19 +1,30 @@
 <div align="center">
   <img src="Assets/Relay.png" width="104" alt="Relay icon">
   <h1>Relay</h1>
-  <p>A native macOS player for BBC radio outside the UK.</p>
-  <p><a href="#build-and-run">Build and run</a> · <a href="#on-demand">On demand</a> · <a href="#recordings">Recordings</a> · <a href="#development">Development</a></p>
+  <p>Listen to BBC radio outside the UK on macOS or try the Windows preview.</p>
+  <p><a href="#windows-preview">Windows setup</a> · <a href="#macos-setup">macOS setup</a> · <a href="#features">Features</a> · <a href="#development">Development</a></p>
 </div>
 
-Listen live on 13 BBC stations, rewind a broadcast by up to six hours, or catch up on individual episodes. Relay uses the BBC’s worldwide streams and public programme listings. It needs no BBC account, VPN or local server.
+Relay uses the BBC’s worldwide streams and public programme listings. You need an internet connection. No BBC account, VPN or local server is required.
 
-![Relay playing BBC 6 Music from 13 minutes behind live, with the schedule and rewind timeline visible](docs/screenshots/live.png)
+## Windows preview
 
-## Build and run
+For 64-bit Intel or AMD Windows PCs. The preview includes VLC and the .NET runtime.
 
-You’ll need macOS 14 or later and the Apple Command Line Tools. If the tools are missing, run `xcode-select --install` first.
+1. [Download Relay for Windows (ZIP)](https://github.com/vo-ya/bbc_sounds_replacement/releases/download/windows-preview-1/Relay-Windows-preview-x64.zip). GitHub’s green **Code → Download ZIP** gives you the source files instead.
+2. In File Explorer, right-click the downloaded ZIP and choose **Extract All**.
+3. Open the extracted **Relay-win-x64** folder and double-click **Relay.exe**. Keep the whole folder together.
+4. Select a station and press **Play**. Double-click a recent programme to hear it from the start, or drag the timeline back. Choose **Go live** to return to the current broadcast.
 
-From the repository directory, run
+This preview is unsigned. If Windows blocks it, leave your security settings in place and report the message. The [Windows guide](Windows/README.md) includes a short test checklist and optional build instructions.
+
+## macOS setup
+
+You’ll need macOS 14 or later. If you don’t have Apple’s Command Line Tools, open Terminal, run `xcode-select --install` and wait for installation to finish.
+
+1. [Download the source ZIP](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/codex/windows-preview.zip) and double-click it in Finder to extract it.
+2. Open Terminal, type `cd` followed by a space, drag the extracted folder containing `build.sh` into Terminal and press Return.
+3. Run these commands to build and open Relay.
 
 ```sh
 bash build.sh
@@ -24,7 +35,22 @@ The build creates a locally signed `Relay.app` for your Mac’s architecture. Yo
 
 While Relay is running, click the waveform in the macOS menu bar to show the window, pause or resume playback, or quit.
 
-## Live radio
+## Features
+
+| Feature | macOS | Windows preview |
+| --- | --- | --- |
+| 13 live stations, pause and resume | Yes | Yes |
+| Rewind up to six hours and replay recent programmes | Yes | Yes |
+| Programme times in your local time zone | Yes | Yes |
+| Upcoming schedule | Yes | No |
+| On-demand search, favourites and following | Yes | No |
+| One-off and series recordings | With FFmpeg | No |
+
+The BBC controls programme availability and the length of the rewind window. The screenshots and controls below show the Mac app.
+
+## Live radio on macOS
+
+![Relay playing BBC 6 Music from 13 minutes behind live, with the schedule and rewind timeline visible](docs/screenshots/live.png)
 
 Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station.
 
@@ -68,7 +94,7 @@ Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a succe
 
 ## Development
 
-The checks below use the internet. The playback tests run muted.
+For Windows, see [build instructions and tests](Windows/README.md#development). The Mac checks below use the internet. The playback tests run muted.
 
 | Command | What it checks |
 | --- | --- |
