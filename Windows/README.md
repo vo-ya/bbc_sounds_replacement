@@ -1,6 +1,12 @@
 # Relay for Windows · first preview
 
-Extract the entire ZIP to a local folder on a 64-bit Intel or AMD Windows PC. Open Relay.exe in that folder. The .NET runtime and VLC libraries are included. This build is unsigned. If Windows blocks it, please report the message and leave your security settings in place.
+## Install on Windows
+
+1. On a 64-bit Intel or AMD Windows PC, visit [Relay releases](https://github.com/vo-ya/bbc_sounds_replacement/releases). Under the Windows preview, choose **Relay-Windows-preview-x64.zip**. The source code archives contain files for building the app.
+2. In File Explorer, right-click the downloaded ZIP and choose **Extract All**.
+3. Open the extracted **Relay-win-x64** folder and double-click **Relay.exe**. Keep the files together if you move the app.
+
+ The .NET runtime and VLC libraries are included. This build is unsigned. If Windows blocks it, please report the message and leave your security settings in place.
 
 ## What to try
 
@@ -16,9 +22,15 @@ This independent preview uses the BBC worldwide streams. It covers live listenin
 
 ## Development
 
-From the repository root with the .NET 10 SDK, run these commands.
+To build from source, install the [.NET 10 SDK for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0). Download and extract the [preview branch source](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/codex/windows-preview.zip). Open PowerShell in the folder containing `Stations.txt` and run
 
-- Build the self-contained app with `dotnet publish Windows -c Release`.
+```powershell
+dotnet publish Windows -c Release -o Windows/bin/preview
+.\Windows\bin\preview\Relay.exe
+```
+
+### Tests
+
 - Run offline checks with `dotnet run --project Windows/Checks`.
 - Add `-- --live` to check schedules and audio segments for all stations.
 - On macOS with VLC 3 installed in Applications, run `VLC_PLUGIN_PATH=/Applications/VLC.app/Contents/MacOS/plugins dotnet run --project Windows/Checks -- --live --vlc` for muted playback tests.
