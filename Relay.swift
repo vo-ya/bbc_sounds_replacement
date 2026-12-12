@@ -8,8 +8,36 @@ import AVFoundation
         Window("Relay",id:"radio") {
             Home(r:radio).preferredColorScheme(.dark)
                 .frame(minWidth:880,minHeight:620)
-                .onAppear { NSApp.activate(ignoringOtherApps:true) }
+                .onAppear {
+                    if let url = Bundle.main.url(forResource:"Relay",withExtension:"icns"),
+                       let icon = NSImage(contentsOf:url) {
+                        NSApp.applicationIconImage = icon
+                    }
+                    NSApp.activate(ignoringOtherApps:true)
+                }
         }.defaultSize(width:1080,height:760).windowStyle(.hiddenTitleBar)
+        MenuBarExtra("Relay",systemImage:"waveform") {
+            RelayMenu(r:radio)
+        }
+    }
+}
+
+struct RelayMenu: View {
+    @ObservedObject var r: Radio
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Show Relay") {
+            openWindow(id:"radio")
+            NSApp.activate(ignoringOtherApps:true)
+        }
+        if r.player.currentItem != nil {
+            Divider()
+            Text(r.episode?.title ?? r.playing?.name ?? r.local?.lastPathComponent ?? "Relay")
+            Button(r.wantsPlay ? "Pause" : "Play") { r.toggle() }
+        }
+        Divider()
+        Button("Quit Relay") { NSApp.terminate(nil) }
     }
 }
 

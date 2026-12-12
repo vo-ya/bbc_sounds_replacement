@@ -22,6 +22,8 @@ open Relay.app
 
 The build creates a locally signed `Relay.app` for your Mac’s architecture. You can drag it into Applications. For recording, install FFmpeg with [Homebrew](https://brew.sh/) using `brew install ffmpeg`. Playback works without FFmpeg.
 
+While Relay is running, click the waveform in the macOS menu bar to show the window, pause or resume playback, or quit.
+
 ## Live radio
 
 Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station.
