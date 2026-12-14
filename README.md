@@ -9,16 +9,25 @@ Relay uses the BBC’s worldwide streams and public programme listings. You need
 
 ## Windows preview
 
-For 64-bit Intel or AMD Windows PCs. The preview includes VLC and the .NET runtime.
+**[Download Relay for Windows Preview 2.2 (x64 ZIP, 122 MB)](https://github.com/vo-ya/bbc_sounds_replacement/releases/download/windows-preview-2.2/Relay-Windows-preview-x64.zip)** · [Release notes](https://github.com/vo-ya/bbc_sounds_replacement/releases/tag/windows-preview-2.2)
 
-1. [Download Relay for Windows (ZIP)](https://github.com/vo-ya/bbc_sounds_replacement/releases/download/windows-preview-2.2/Relay-Windows-preview-x64.zip). GitHub’s green **Code → Download ZIP** gives you the source files instead.
-2. In File Explorer, right-click the downloaded ZIP and choose **Extract All**.
-3. Open the extracted **Relay-win-x64** folder and double-click **Relay.exe**. Keep the whole folder together.
-4. Select a station and press **Play**. Double-click a recent programme to hear it from the start, or drag the timeline back. Choose **Go live** to return to the current broadcast.
+For 64-bit Intel or AMD Windows PCs. The ZIP includes VLC and the .NET runtime. GitHub’s **Code → Download ZIP** contains the source code.
 
-This preview is unsigned. If Windows blocks it, leave your security settings in place and report the message. The [Windows guide](Windows/README.md) includes a short test checklist and optional build instructions.
+1. In File Explorer, right-click **Relay-Windows-preview-x64.zip** and choose **Extract All**.
+2. Open the extracted **Relay-win-x64** folder and double-click **Relay.exe**. Keep the whole folder together.
+3. Select a station and press **Play**. Double-click a recent programme to hear it from the start, or drag the timeline back. Choose **Go live** to return to the current broadcast.
 
-In Preview 2, click **Mini player** or the Relay icon in the Windows system tray. Pin the player above other windows, switch stations or click the heart to follow a show. Open **Following** to replay a recent broadcast.
+This preview is unsigned. If Windows blocks it, leave your security settings in place and report the message.
+
+### Windows mini player
+
+Click **Mini player** in the sidebar or click Relay’s icon in the system tray near the clock. **Minimise the main window to keep listening.** Closing it exits Relay.
+
+- Click the pin to keep the player above other windows. Drag the artwork to move it.
+- Click the station name to switch stations. Use the timeline or 30-second buttons to rewind or skip ahead. The artwork and title follow what you’re hearing.
+- Click the heart to follow a show when Relay can identify the series. Open **Following** in either window to replay the latest broadcast that started within the last six hours. Relay saves your list on this PC.
+
+See the [Windows guide](Windows/README.md) for playback controls, testing and build instructions.
 
 ## macOS setup
 
@@ -39,15 +48,15 @@ Click the waveform in the macOS menu bar to open the [mini player](#menu-bar-min
 
 ## Features
 
-| Feature | macOS | Windows preview |
+| Feature | macOS | Windows Preview 2.2 |
 | --- | --- | --- |
 | 13 live stations, pause and resume | Yes | Yes |
 | Rewind up to six hours and replay recent programmes | Yes | Yes |
 | Programme times in your local time zone | Yes | Yes |
 | Mini player | Menu bar | System tray |
-| Follow shows from the mini player | Yes | Recent broadcasts |
+| Following | Latest on-demand episodes | Latest broadcast within the rewind window |
 | Upcoming schedule | Yes | No |
-| On-demand search, favourites and following | Yes | No |
+| On-demand search and favourite stations | Yes | No |
 | One-off and series recordings | With FFmpeg | No |
 
 The BBC controls programme availability and the length of the rewind window. The screenshots and controls below show the Mac app.

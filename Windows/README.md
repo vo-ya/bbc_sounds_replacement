@@ -1,16 +1,14 @@
-# Relay for Windows · Preview 2
+# Relay for Windows · Preview 2.2
 
 ## Install on Windows
 
-1. On a 64-bit Intel or AMD Windows PC, visit [Relay releases](https://github.com/vo-ya/bbc_sounds_replacement/releases). Under the Windows preview, choose **Relay-Windows-preview-x64.zip**. The source code archives contain files for building the app.
+1. [Download Relay for Windows Preview 2.2 (x64 ZIP, 122 MB)](https://github.com/vo-ya/bbc_sounds_replacement/releases/download/windows-preview-2.2/Relay-Windows-preview-x64.zip) for a 64-bit Intel or AMD Windows PC.
 2. In File Explorer, right-click the downloaded ZIP and choose **Extract All**.
 3. Open the extracted **Relay-win-x64** folder and double-click **Relay.exe**. Keep the files together if you move the app.
 
- The .NET runtime and VLC libraries are included. This build is unsigned. If Windows blocks it, please report the message and leave your security settings in place.
+The .NET runtime and VLC libraries are included. This build is unsigned. If Windows blocks it, please report the message and leave your security settings in place.
 
 ## Mini player
-
-Preview 2 adds the mini player and Following list.
 
 Click **Mini player** in the sidebar or click Relay’s icon in the Windows system tray. If the icon is hidden, open the tray overflow next to the clock. Minimise the main window to keep listening. Closing the main window exits Relay.
 
