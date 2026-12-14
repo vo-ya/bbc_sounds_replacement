@@ -23,6 +23,21 @@ var boundary = DateTimeOffset.Parse("2026-01-03T00:00:05.400Z");
 Check(sample[1].Start == boundary && sample[1].Url.AbsolutePath.EndsWith("/b.ts"), "Segment time and URL");
 Check(Radio.Position(sample, boundary.AddMilliseconds(-1)) == 0 && Radio.Position(sample, boundary) == 1, "Seek boundary");
 Check(Radio.Position(sample, DateTimeOffset.MinValue) == 0 && Radio.Position(sample, null) == 0, "Short playlist");
+var schedule = Radio.ParseSchedule(stations[0], """
+{"data":[
+ {"service_id":"bbc_radio_fourfm","start":"2026-01-02T23:00:00Z","end":"2026-01-03T00:01:00Z",
+  "programme":{"titles":{"primary":"News","secondary":"Tonight"},
+  "ancestors":[{"type":"series","id":"a"},{"type":"brand","id":"b"}],
+  "images":[{"url":"https://ichef.bbci.co.uk/images/ic/{recipe}/cover.jpg"}]}},
+ {"service_id":"bbc_radio_fourfm","start":"2026-01-03T00:01:00Z","end":"2026-01-03T00:30:00Z",
+  "programme":{"titles":{"primary":"Music"}}}
+]}
+""").ToArray();
+Check(schedule[0].Name == "News" && schedule[0].Title == "News — Tonight" && schedule[0].SeriesId == "b", "Follow brand");
+Check(schedule[0].Image?.AbsolutePath == "/images/ic/640x360/cover.jpg", "Artwork sizing");
+Check(schedule[1].Image == null && schedule[1].SeriesId == null, "Missing metadata");
+Check(Radio.Latest(schedule, "b", boundary) == schedule[0] && Radio.Latest(schedule, "b", boundary.AddHours(6)) == null, "Following replay window");
+Check(Radio.Delay(34) == "Live" && Radio.Delay(35).Contains("35 sec") && Radio.Delay(735).Contains("12 min"), "Delay labels");
 Console.WriteLine("Offline checks passed.");
 if (!args.Contains("--live")) return;
 
@@ -40,7 +55,7 @@ await Parallel.ForEachAsync(stations, new ParallelOptions { MaxDegreeOfParalleli
         var bytes = await stream.Next(token);
         Check(bytes.Length > 188 && bytes[0] == 0x47 && bytes[188] == 0x47, station.Name + " TS data");
     }
-    Console.WriteLine($"{station.Name}: {shows.Length} listings, {parts.Count} segments, live and rewind OK");
+    Console.WriteLine($"{station.Name}: {shows.Length} listings, {shows.Count(s => s.Image != null)} covers, {shows.Count(s => s.SeriesId != null)} followable, {parts.Count} segments, live and rewind OK");
 });
 
 if (!args.Contains("--vlc")) return;

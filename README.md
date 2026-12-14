@@ -18,6 +18,8 @@ For 64-bit Intel or AMD Windows PCs. The preview includes VLC and the .NET runti
 
 This preview is unsigned. If Windows blocks it, leave your security settings in place and report the message. The [Windows guide](Windows/README.md) includes a short test checklist and optional build instructions.
 
+The [current Windows source build](Windows/README.md#development) adds a system tray mini player and a local Following list. These features are not included in the preview-1 ZIP above.
+
 ## macOS setup
 
 You’ll need macOS 14 or later. If you don’t have Apple’s Command Line Tools, open Terminal, run `xcode-select --install` and wait for installation to finish.
@@ -42,7 +44,8 @@ Click the waveform in the macOS menu bar to open the [mini player](#menu-bar-min
 | 13 live stations, pause and resume | Yes | Yes |
 | Rewind up to six hours and replay recent programmes | Yes | Yes |
 | Programme times in your local time zone | Yes | Yes |
-| Menu bar mini player | Yes | No |
+| Mini player | Menu bar | System tray (source build) |
+| Follow shows from the mini player | Yes | Recent broadcasts (source build) |
 | Upcoming schedule | Yes | No |
 | On-demand search, favourites and following | Yes | No |
 | One-off and series recordings | With FFmpeg | No |

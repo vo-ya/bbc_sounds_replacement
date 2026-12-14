@@ -32,18 +32,20 @@ public partial class MainWindow : Window
     DateTimeOffset start, refresh;
     DateTimeOffset Playhead => start.AddMilliseconds(Math.Max(0, player?.Time ?? 0));
     Show? displayed;
-    bool loading;
+    bool loading, applyVolume;
 
     public MainWindow()
     {
         InitializeComponent();
         Stations.ItemsSource = Station.Load();
         Stations.SelectedIndex = 0;
+        SetupTray();
         timer.Tick += (_, _) => Update();
         timer.Start();
         Closed += (_, _) =>
         {
             timer.Stop();
+            DisposeTray();
             listings.Cancel();
             listings.Dispose();
             Stop();
@@ -56,11 +58,13 @@ public partial class MainWindow : Window
     {
         Heading.Text = Current.Name;
         shows = [];
+        listening = null;
         Recent.ItemsSource = null;
         Programme.Text = "";
         LoadSchedule();
         if (player != null || loading) Play(null);
         else Status.Text = "Ready";
+        Update();
     }
 
     async void LoadSchedule()
@@ -105,6 +109,7 @@ public partial class MainWindow : Window
         Status.Text = "Connecting…";
         loading = true;
         Toggle.Content = "Cancel";
+        Update();
         try
         {
             var parts = await Radio.Load(Current, token);
@@ -116,6 +121,8 @@ public partial class MainWindow : Window
             media.AddOption(":demux=ts");
             player = new MediaPlayer(vlc);
             if (!player.Play(media)) throw new InvalidOperationException();
+            player.Volume = volume;
+            applyVolume = true;
             loading = false;
             Toggle.Content = "Pause";
         }
@@ -140,9 +147,16 @@ public partial class MainWindow : Window
             Recent.ItemsSource = shows.Where(s => s.Start <= now && s.Start > now.AddHours(-6)).Reverse().ToArray();
         }
         var time = player == null ? now : Playhead;
-        Programme.Text = shows.LastOrDefault(s => s.Start <= time && time < s.End)?.Title ?? "";
+        listening = shows.LastOrDefault(s => s.Start <= time && time < s.End);
+        Programme.Text = listening?.Title ?? "";
         if (player?.State is VLCState.Ended or VLCState.Error) { Failed(); return; }
+        RefreshMini(time, (now - time).TotalSeconds);
         if (player == null) return;
+        if (applyVolume && player.State == VLCState.Playing)
+        {
+            player.Volume = volume;
+            applyVolume = false;
+        }
         var behind = now - time;
         var live = behind.TotalSeconds < 35;
         if (!Timeline.IsMouseCaptureWithin && !Timeline.IsKeyboardFocusWithin)
@@ -150,7 +164,7 @@ public partial class MainWindow : Window
         Status.Text = player.State switch
         {
             VLCState.Paused => "Paused",
-            VLCState.Playing => live ? "●  LIVE" : $"{time.LocalDateTime:HH:mm:ss}   ·   {Math.Ceiling(behind.TotalMinutes)} min behind live",
+            VLCState.Playing => live ? "●  LIVE" : $"{time.LocalDateTime:HH:mm:ss}   ·   {Radio.Delay(behind.TotalSeconds)}",
             _ => "Connecting…"
         };
     }
@@ -165,13 +179,15 @@ public partial class MainWindow : Window
             player.SetPause(!resume);
             Toggle.Content = resume ? "Pause" : "Resume";
         }
+        Update();
     }
 
     void Seek(object sender, RoutedEventArgs e)
     {
         if (e is KeyEventArgs k && k.Key is not (Key.Left or Key.Right or Key.Home or Key.End or Key.PageUp or Key.PageDown)) return;
-        Play(Timeline.Value >= 0 ? null : DateTimeOffset.UtcNow.AddMinutes(Timeline.Value));
-        Toggle.Focus();
+        var slider = (System.Windows.Controls.Slider)sender;
+        Play(slider.Value >= 0 ? null : DateTimeOffset.UtcNow.AddMinutes(slider.Value));
+        (slider == Timeline ? Toggle : mini.PlayButton).Focus();
     }
     void Live(object sender, RoutedEventArgs e) => Play(null);
     void Back(object sender, RoutedEventArgs e) => Play((player == null ? DateTimeOffset.UtcNow : Playhead).AddSeconds(-30));

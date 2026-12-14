@@ -52,6 +52,8 @@
     <Image Source="Relay.png" Width="38"/>
     <TextBlock Text="Relay" FontWeight="Bold" FontSize="25" Margin="10,0"/>
    </StackPanel>
+   <Button DockPanel.Dock="Bottom" Content="Mini player" Click="OpenMini" Margin="12,4,12,12"/>
+   <Button DockPanel.Dock="Bottom" Content="Following" Click="OpenFollowing" Margin="12,4"/>
    <ListBox x:Name="Stations" Margin="10,0,10,10" DisplayMemberPath="Name" SelectionChanged="SelectStation" AutomationProperties.Name="Stations"/>
   </DockPanel>
   <DockPanel Margin="26">

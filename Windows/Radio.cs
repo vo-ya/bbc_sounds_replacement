@@ -8,17 +8,19 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-record Station(string Id, string Pool, string Name)
+record Station(string Id, string Pool, string Name, string Color)
 {
     public static Station[] Load() =>
         File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Stations.txt"))
             .Select(line => line.Split(' ', 5))
-            .Select(f => new Station(f[0], f[1], f[4])).ToArray();
+            .Select(f => new Station(f[0], f[1], f[4], "#" + f[3])).ToArray();
 
     public Uri Playlist => new($"https://as-hls-ww-live.akamaized.net/pool_{Pool}/live/ww/{Id}/{Id}.isml/{Id}-audio=320000.m3u8");
 }
 
-record Show(DateTimeOffset Start, DateTimeOffset End, string Title)
+record FollowedShow(string StationId, string SeriesId, string Name);
+
+record Show(DateTimeOffset Start, DateTimeOffset End, string Title, string Name, string? SeriesId, Uri? Image)
 {
     public string Label => $"{Start.LocalDateTime:ddd HH:mm}    {Title}";
 }
@@ -37,22 +39,55 @@ static class Radio
         async Task<List<Show>> Fetch(DateTime date)
         {
             var url = $"https://rms.api.bbc.co.uk/v2/broadcasts?service={station.Id}&date={date:yyyy-MM-dd}&limit=100";
-            using var doc = JsonDocument.Parse(await Client.GetStringAsync(url, token));
-            var shows = new List<Show>();
-            foreach (var b in doc.RootElement.GetProperty("data").EnumerateArray())
-            {
-                if (b.GetProperty("service_id").GetString() != station.Id) continue;
-                var titles = b.GetProperty("programme").GetProperty("titles");
-                var title = titles.GetProperty("primary").GetString() ?? station.Name;
-                if (titles.TryGetProperty("secondary", out var sub) && sub.GetString() is { Length: > 0 } episode)
-                    title += " — " + episode;
-                shows.Add(new(b.GetProperty("start").GetDateTimeOffset(), b.GetProperty("end").GetDateTimeOffset(), title));
-            }
-            return shows;
+            return ParseSchedule(station, await Client.GetStringAsync(url, token));
         }
         var days = await Task.WhenAll(Fetch(day.AddDays(-1)), Fetch(day));
         return days.SelectMany(d => d).Distinct().OrderBy(s => s.Start).ToArray();
     }
+
+    public static List<Show> ParseSchedule(Station station, string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var shows = new List<Show>();
+        foreach (var b in doc.RootElement.GetProperty("data").EnumerateArray())
+        {
+            if (b.GetProperty("service_id").GetString() != station.Id) continue;
+            var programme = b.GetProperty("programme");
+            var titles = programme.GetProperty("titles");
+            var name = titles.GetProperty("primary").GetString() ?? station.Name;
+            var title = name;
+            if (titles.TryGetProperty("secondary", out var sub) && sub.GetString() is { Length: > 0 } episode)
+                title += " — " + episode;
+            string? series = null;
+            if (programme.TryGetProperty("ancestors", out var parents) && parents.ValueKind == JsonValueKind.Array)
+                foreach (var parent in parents.EnumerateArray())
+                {
+                    if (!parent.TryGetProperty("type", out var type) || type.GetString() is not ("brand" or "series")
+                        || !parent.TryGetProperty("id", out var id)) continue;
+                    series = id.GetString();
+                    if (type.GetString() == "brand") break;
+                }
+            Uri? image = null;
+            if (programme.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array &&
+                images.GetArrayLength() > 0 && images[0].TryGetProperty("url", out var url) &&
+                Uri.TryCreate(url.GetString()?.Replace("{recipe}", "640x360"), UriKind.Absolute, out var uri)
+                && uri.Scheme == "https" && uri.Host.EndsWith(".bbci.co.uk", StringComparison.OrdinalIgnoreCase))
+                image = uri;
+            shows.Add(new(b.GetProperty("start").GetDateTimeOffset(), b.GetProperty("end").GetDateTimeOffset(),
+                          title, name, series, image));
+        }
+        return shows;
+    }
+
+    public static Show? Latest(Show[] shows, string series, DateTimeOffset now) =>
+        shows.LastOrDefault(s => s.SeriesId == series && s.Start <= now && s.Start > now.AddHours(-6));
+
+    public static string Delay(double seconds) => seconds switch
+    {
+        < 35 => "Live",
+        < 60 => $"−{(int)seconds} sec behind live",
+        _ => $"−{(int)(seconds / 60)} min behind live"
+    };
 
     public static List<Segment> Parse(Uri playlist, string body)
     {
