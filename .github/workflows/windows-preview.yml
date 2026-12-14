@@ -11,9 +11,16 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Check out the release tag and verify its commit
+        shell: pwsh
+        run: |
+          $format = if ($env:GITHUB_SHA.Length -eq 64) { "sha256" } else { "sha1" }
+          git init --object-format=$format
+          if ($LASTEXITCODE) { throw 'Could not initialise release checkout' }
+          git fetch --depth=1 --no-tags "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git" "$env:GITHUB_REF"
+          if ($LASTEXITCODE) { throw 'Could not fetch release tag' }
+          if ((git rev-parse 'FETCH_HEAD^{commit}') -ne $env:GITHUB_SHA) { throw 'Release tag changed' }
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
