@@ -60,4 +60,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Relay-Windows-preview-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay for Windows x64 · $GITHUB_REF_NAME" --notes "Download Relay-Windows-preview-x64.zip, extract the entire folder and open Relay.exe. This unsigned preview includes live radio, schedules and rewind. The source archives are for developers. Please report any issues with your Windows version and station."
+          gh release create "$GITHUB_REF_NAME" Relay-Windows-preview-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay for Windows x64 · $GITHUB_REF_NAME" --notes "Download Relay-Windows-preview-x64.zip, extract the entire folder and open Relay.exe. Click Mini player or the system tray icon for a pinnable player with programme artwork, an animated waveform, station switching, volume and rewind controls. Use the heart to follow shows on this PC and replay broadcasts from the last six hours. This preview is unsigned. The source archives are for developers. Please report any issues with your Windows version and station."

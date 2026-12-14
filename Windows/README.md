@@ -1,4 +1,4 @@
-# Relay for Windows · first preview
+# Relay for Windows · Preview 2
 
 ## Install on Windows
 
@@ -10,7 +10,7 @@
 
 ## Mini player
 
-The current source build adds a mini player. The original preview-1 release predates this feature.
+Preview 2 adds the mini player and Following list.
 
 Click **Mini player** in the sidebar or click Relay’s icon in the Windows system tray. If the icon is hidden, open the tray overflow next to the clock. Minimise the main window to keep listening. Closing the main window exits Relay.
 

@@ -11,14 +11,14 @@ Relay uses the BBC’s worldwide streams and public programme listings. You need
 
 For 64-bit Intel or AMD Windows PCs. The preview includes VLC and the .NET runtime.
 
-1. [Download Relay for Windows (ZIP)](https://github.com/vo-ya/bbc_sounds_replacement/releases/download/windows-preview-1/Relay-Windows-preview-x64.zip). GitHub’s green **Code → Download ZIP** gives you the source files instead.
+1. [Download Relay for Windows (ZIP)](https://github.com/vo-ya/bbc_sounds_replacement/releases/download/windows-preview-2/Relay-Windows-preview-x64.zip). GitHub’s green **Code → Download ZIP** gives you the source files instead.
 2. In File Explorer, right-click the downloaded ZIP and choose **Extract All**.
 3. Open the extracted **Relay-win-x64** folder and double-click **Relay.exe**. Keep the whole folder together.
 4. Select a station and press **Play**. Double-click a recent programme to hear it from the start, or drag the timeline back. Choose **Go live** to return to the current broadcast.
 
 This preview is unsigned. If Windows blocks it, leave your security settings in place and report the message. The [Windows guide](Windows/README.md) includes a short test checklist and optional build instructions.
 
-The [current Windows source build](Windows/README.md#development) adds a system tray mini player and a local Following list. These features are not included in the preview-1 ZIP above.
+In Preview 2, click **Mini player** or the Relay icon in the Windows system tray. Pin the player above other windows, switch stations or click the heart to follow a show. Open **Following** to replay a recent broadcast.
 
 ## macOS setup
 
@@ -44,8 +44,8 @@ Click the waveform in the macOS menu bar to open the [mini player](#menu-bar-min
 | 13 live stations, pause and resume | Yes | Yes |
 | Rewind up to six hours and replay recent programmes | Yes | Yes |
 | Programme times in your local time zone | Yes | Yes |
-| Mini player | Menu bar | System tray (source build) |
-| Follow shows from the mini player | Yes | Recent broadcasts (source build) |
+| Mini player | Menu bar | System tray |
+| Follow shows from the mini player | Yes | Recent broadcasts |
 | Upcoming schedule | Yes | No |
 | On-demand search, favourites and following | Yes | No |
 | One-off and series recordings | With FFmpeg | No |
