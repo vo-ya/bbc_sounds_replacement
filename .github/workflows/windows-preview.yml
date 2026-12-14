@@ -47,7 +47,22 @@ jobs:
           $runtime = Get-ChildItem "$packages/microsoft.netcore.app.runtime.win-x64/10.*" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1
           Copy-Item "$runtime/LICENSE.TXT","$runtime/THIRD-PARTY-NOTICES.TXT" Relay-win-x64/
           Copy-Item "$packages/microsoft.windowsdesktop.app.runtime.win-x64/$($runtime.Name)/LICENSE" Relay-win-x64/WindowsDesktop-LICENSE.txt
-          7z a -tzip Relay-Windows-preview-x64.zip Relay-win-x64 -xr!*.pdb -xr!*.lib
+          $folder = (Resolve-Path Relay-win-x64).Path
+          $zip = Join-Path $PWD 'Relay-Windows-preview-x64.zip'
+          $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+          try {
+            foreach ($file in Get-ChildItem $folder -File -Recurse) {
+              if ($file.Extension -in '.pdb', '.lib') { continue }
+              $name = [IO.Path]::GetRelativePath($PWD.Path, $file.FullName).Replace('\', '/')
+              [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name)
+            }
+          } finally { $archive.Dispose() }
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            foreach ($name in 'Relay.exe', 'Relay.dll', 'Stations.txt', 'coreclr.dll', 'libvlc/win-x64/libvlc.dll') {
+              if (!$archive.GetEntry("Relay-win-x64/$name").Length) { throw "Missing $name in preview ZIP" }
+            }
+          } finally { $archive.Dispose() }
       - uses: actions/upload-artifact@v4
         with:
           name: preview
