@@ -9,6 +9,7 @@ import Foundation
                                  titles:.init(primary:pid,secondary:nil),images:nil,synopses:nil))
         }
         let first = airing("1","a",60)
+        precondition(first.containerID == "abc" && first.seriesID == "bbc_radio_fourfm:abc")
         let second = airing("2","b",90)
         let rows = [airing("0","past",-30),first,second,airing("3","a",120),airing("4","c",90,"bbc_6music")]
         var sub = Subscription(id:first.seriesID,title:first.title,service:first.service_id,since:now,limit:7)

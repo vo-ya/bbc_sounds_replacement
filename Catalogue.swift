@@ -8,6 +8,8 @@ struct Listing: Decodable, Identifiable {
     struct Summary: Decodable { let short: String? }
     let id: String
     let titles: Titles
+    struct Container: Decodable { let id: String? }
+    var container: Container? = nil
     let image_url: String?
     let network: Network?
     let duration, release, availability: Label?

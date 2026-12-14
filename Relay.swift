@@ -3,9 +3,11 @@ import AVFoundation
 
 @main struct Relay: App {
     @StateObject var radio = Radio(automaticUpdates:true)
+    @StateObject var catalogue = Catalogue()
+    @StateObject var mini = MiniPlayerPanel()
     var body: some Scene {
         Window("Relay",id:"radio") {
-            Home(r:radio).preferredColorScheme(.dark)
+            Home(r:radio,catalogue:catalogue).preferredColorScheme(.dark)
                 .frame(minWidth:880,minHeight:620)
                 .onAppear {
                     if let url = Bundle.main.url(forResource:"Relay",withExtension:"icns"),
@@ -16,7 +18,7 @@ import AVFoundation
                 }
         }.defaultSize(width:1080,height:760).windowStyle(.hiddenTitleBar)
         MenuBarExtra("Relay",systemImage:"waveform") {
-            RelayMenu(r:radio)
+            RelayMenu(r:radio,catalogue:catalogue,mini:mini)
         }.menuBarExtraStyle(.window)
     }
 }
@@ -28,7 +30,7 @@ func elapsed(_ value: Double) -> String { String(format:"%d:%02d",Int(value)/60,
 
 struct Home: View {
     @ObservedObject var r: Radio
-    @StateObject var catalogue = Catalogue()
+    @ObservedObject var catalogue: Catalogue
     @AppStorage("recordingNotice") var accepted = false
     var body: some View {
         VStack(spacing:0) {

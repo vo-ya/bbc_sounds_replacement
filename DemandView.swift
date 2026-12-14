@@ -82,7 +82,7 @@ extension Home {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(catalogue.episodes) { item in
-                        episodeRow(item)
+                        episodeRow(item,container:catalogue.selection?.0)
                         Divider()
                     }
                     if catalogue.busy {
@@ -107,10 +107,10 @@ extension Home {
         }.frame(width:width,height:width*9/16).clipShape(RoundedRectangle(cornerRadius:7))
     }
 
-    func episodeRow(_ item:Listing) -> some View {
+    func episodeRow(_ item:Listing,container:String? = nil) -> some View {
         let current = r.episode?.id == item.id && r.player.currentItem != nil
         return Button {
-            if current { r.toggle() } else { r.listen(item) }
+            if current { r.toggle() } else { r.listen(item,container:container?.hasPrefix("network:") == true ? nil : container) }
         } label: {
             HStack(spacing:14) {
                 artwork(item,width:128)
@@ -176,7 +176,7 @@ extension Home {
                             } else if catalogue.latest[show.id] == nil {
                                 Text(catalogue.refreshing ? "Checking for episodes…" : "No episodes available.").foregroundStyle(.secondary)
                             }
-                            if let item = catalogue.latest[show.id] { episodeRow(item) }
+                            if let item = catalogue.latest[show.id] { episodeRow(item,container:show.id) }
                             Divider().padding(.vertical,5)
                         }
                     }

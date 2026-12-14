@@ -43,6 +43,9 @@ actor SampleLoader {
         let library = Catalogue(defaults:defaults)
         precondition(library.home == .following && library.followed.map(\.id) == ["show"])
         let item = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"Test series"}}"#.utf8))
+        precondition(item.container == nil)
+        let feedItem = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"Test series"},"container":{"type":"brand","id":"show"}}"#.utf8))
+        precondition(feedItem.container?.id == library.followed.first?.id)
         await library.refreshShows { _ in BBC.Page(total:1,data:[item]) }
         precondition(library.latest["show"]?.id == item.id)
         await library.refreshShows { _ in throw URLError(.timedOut) }
