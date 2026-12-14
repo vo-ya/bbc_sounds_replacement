@@ -1,9 +1,8 @@
-import Combine
 import SwiftUI
 import AVFoundation
 
 @main struct Relay: App {
-    @StateObject var radio = Radio()
+    @StateObject var radio = Radio(automaticUpdates:true)
     var body: some Scene {
         Window("Relay",id:"radio") {
             Home(r:radio).preferredColorScheme(.dark)
@@ -18,26 +17,7 @@ import AVFoundation
         }.defaultSize(width:1080,height:760).windowStyle(.hiddenTitleBar)
         MenuBarExtra("Relay",systemImage:"waveform") {
             RelayMenu(r:radio)
-        }
-    }
-}
-
-struct RelayMenu: View {
-    @ObservedObject var r: Radio
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        Button("Show Relay") {
-            openWindow(id:"radio")
-            NSApp.activate(ignoringOtherApps:true)
-        }
-        if r.player.currentItem != nil {
-            Divider()
-            Text(r.episode?.title ?? r.playing?.name ?? r.local?.lastPathComponent ?? "Relay")
-            Button(r.wantsPlay ? "Pause" : "Play") { r.toggle() }
-        }
-        Divider()
-        Button("Quit Relay") { NSApp.terminate(nil) }
+        }.menuBarExtraStyle(.window)
     }
 }
 
@@ -50,7 +30,6 @@ struct Home: View {
     @ObservedObject var r: Radio
     @StateObject var catalogue = Catalogue()
     @AppStorage("recordingNotice") var accepted = false
-    let tick = Timer.publish(every:0.5,on:.main,in:.common).autoconnect()
     var body: some View {
         VStack(spacing:0) {
             HStack(spacing:0) {
@@ -66,7 +45,6 @@ struct Home: View {
                 r.onDemand = true
             }
         }
-        .onReceive(tick) { _ in r.tick() }
         .task(id:r.subscriptions.map(\.id)) {
             while !Task.isCancelled {
                 await r.scan()
@@ -261,7 +239,7 @@ struct Home: View {
                 }
             }
             if let station = r.playing {
-                Button("● LIVE") { r.seek(r.length); if !r.wantsPlay { r.toggle() } }.foregroundStyle(orange).help("Return to live " + station.name)
+                Button("● LIVE") { r.returnToLive() }.foregroundStyle(orange).help("Return to live " + station.name)
             }
             Image(systemName:"speaker.wave.2.fill")
             Slider(value:Binding(get:{Double(r.player.volume)},set:{r.player.volume = Float($0)})).frame(width:84)

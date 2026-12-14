@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import AVFoundation
 
@@ -101,7 +102,30 @@ struct Show: Codable, Identifiable {
     @Published var active = Set<String>()
     let player = AVPlayer()
     var pending: Date?
-    var wantsPlay = false
+    @Published var wantsPlay = false
+    private var playbackTimer: AnyCancellable?
+    private var playbackShows = [Show]()
+
+    func programme(at date:Date) -> Show? {
+        guard let playing else { return nil }
+        func matches(_ show:Show) -> Bool {
+            show.service_id == playing.id && show.start <= date && date < show.end
+        }
+        return shows.first(where:matches) ?? playbackShows.first(where:matches)
+    }
+
+    func loadPlaybackDay(_ station:Station, date:Date) async {
+        guard let list = try? await Show.schedule(station,day:date),
+              !Task.isCancelled, playing == station else { return }
+        playbackShows = list
+    }
+
+    func returnToLive() {
+        guard playing != nil, length > 0 else { return }
+        pending = nil
+        seek(length)
+        if !wantsPlay { toggle() }
+    }
     var current: Show? { shows.first { $0.start <= now && $0.end > now } }
     var recent: [Show] { shows.filter { $0.start > now.addingTimeInterval(-21480) && $0.start <= now }.reversed() }
     var future: [Show] { shows.filter { $0.start > now } }
@@ -112,7 +136,12 @@ struct Show: Codable, Identifiable {
         return min(length,max(0,player.currentTime().seconds - range.start.seconds))
     }
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
-    init() {
+    init(automaticUpdates:Bool = false) {
+        // Playback continues when the main window is closed.
+        if automaticUpdates {
+            playbackTimer = Timer.publish(every:0.5,on:.main,in:.common).autoconnect()
+                .sink { [weak self] _ in self?.tick() }
+        }
         try? FileManager.default.createDirectory(at:Self.folder,withIntermediateDirectories:true)
         refresh()
         if let data = UserDefaults.standard.data(forKey:"subscriptions"),
@@ -147,6 +176,7 @@ struct Show: Codable, Identifiable {
         episode = remote?.0
         drag = nil
         local = file
+        playbackShows = shows.filter { $0.service_id == station?.id }
         playing = station
         pending = date
         wantsPlay = true

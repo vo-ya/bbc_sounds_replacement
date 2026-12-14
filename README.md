@@ -33,7 +33,7 @@ open Relay.app
 
 The build creates a locally signed `Relay.app` for your Mac’s architecture. You can drag it into Applications. For recording, install FFmpeg with [Homebrew](https://brew.sh/) using `brew install ffmpeg`. Playback works without FFmpeg.
 
-While Relay is running, click the waveform in the macOS menu bar to show the window, pause or resume playback, or quit.
+Click the waveform in the macOS menu bar to open the [mini player](#menu-bar-mini-player).
 
 ## Features
 
@@ -42,6 +42,7 @@ While Relay is running, click the waveform in the macOS menu bar to show the win
 | 13 live stations, pause and resume | Yes | Yes |
 | Rewind up to six hours and replay recent programmes | Yes | Yes |
 | Programme times in your local time zone | Yes | Yes |
+| Menu bar mini player | Yes | No |
 | Upcoming schedule | Yes | No |
 | On-demand search, favourites and following | Yes | No |
 | One-off and series recordings | With FFmpeg | No |
@@ -57,6 +58,16 @@ Choose a station in the sidebar and press **Listen live**. To catch the beginnin
 - **Listen again** lists programmes that started within the recent rewind window. Playback continues into the next broadcast.
 - **Coming up** shows scheduled programmes through the next BBC broadcast day. Relay displays times in your Mac’s time zone.
 - **LIVE** returns to the current broadcast after rewinding. Use the timeline or the 30-second buttons to move through the stream.
+
+## Menu bar mini player
+
+Click the waveform in the macOS menu bar to control Relay even when the main window is closed. The mini player shows the programme you’re listening to and its artwork when available. If nothing is playing, choose **Listen live** to start the selected station.
+
+![Relay mini player paused on BBC Radio 4 with the timeline, Go Live button, playback controls and volume slider](docs/screenshots/mini-player.png)
+
+Pause or resume live radio, on-demand episodes and recordings. Drag the timeline to seek, skip 30 seconds in either direction or adjust the volume. For live radio, **Go Live** takes you back to the current broadcast.
+
+Choose **Show Relay** to reopen the main window or **Quit Relay** to exit the app.
 
 ## On demand
 
