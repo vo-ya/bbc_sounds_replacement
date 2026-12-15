@@ -19,10 +19,12 @@ import AVFoundation
         func airing(_ pid:String,_ episode:String,_ seconds:Double,_ station:String = "bbc_radio_fourfm") -> Show {
             Show(pid:pid,service_id:station,start:now.addingTimeInterval(seconds),end:now.addingTimeInterval(seconds+600),
                  programme:.init(id:episode,ancestors:[.init(type:"brand",id:"abc")],
-                                 titles:.init(primary:pid,secondary:nil),images:nil,synopses:nil))
+                                 titles:.init(primary:pid,secondary:"Café debate"),images:nil,synopses:nil))
         }
         let first = airing("1","a",60)
         precondition(first.containerID == "abc" && first.seriesID == "bbc_radio_fourfm:abc")
+        precondition(first.matches("  CAFE ") && first.matches("1") && first.matches("   "))
+        precondition(!first.matches("weather"))
         let second = airing("2","b",90)
         let rows = [airing("0","past",-30),first,second,airing("3","a",120),airing("4","c",90,"bbc_6music")]
         let encoder = JSONEncoder()

@@ -148,7 +148,7 @@ struct Home: View {
             }
             ScrollView {
                 LazyVStack(spacing:0) {
-                    let rows = (r.upcoming ? r.future : r.recent).filter { r.query.isEmpty || $0.title.localizedCaseInsensitiveContains(r.query) }
+                    let rows = (r.upcoming ? r.future : r.recent).filter { $0.matches(r.query) }
                     if rows.isEmpty { Text(r.loading ? "Loading schedule…" : "No matching shows in this window. Live listening is still available.").padding() }
                     ForEach(rows) { show in
                         HStack(spacing:14) {
