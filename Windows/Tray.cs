@@ -17,7 +17,9 @@ public partial class MainWindow
     List<FollowedShow> followed = [];
     readonly ReplayLookup replayLookup = new();
     Show? listening;
-    int volume = 100;
+    readonly VolumeSetting volumeSetting = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Relay", "Volume.txt"));
+    int volume;
 
     readonly SleepTimer sleep = new();
 
@@ -74,11 +76,10 @@ public partial class MainWindow
         mini.LiveButton.Click += Live;
         mini.Position.PreviewMouseLeftButtonUp += Seek;
         mini.Position.KeyUp += Seek;
-        mini.Volume.ValueChanged += (_, e) =>
-        {
-            volume = (int)Math.Round(e.NewValue);
-            if (player != null) player.Volume = volume;
-        };
+        volume = volumeSetting.Read();
+        MainVolume.Value = mini.Volume.Value = volume;
+        MainVolume.ValueChanged += ChangeVolume;
+        mini.Volume.ValueChanged += ChangeVolume;
         mini.StationButton.Click += SwitchStation;
         mini.Heart.Click += (_, _) =>
         {
@@ -95,9 +96,23 @@ public partial class MainWindow
         };
     }
 
+    void ChangeVolume(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        int level = (int)Math.Round(e.NewValue);
+        if (volume == level) return;
+        volume = level;
+        MainVolume.Value = mini.Volume.Value = volume;
+        if (player != null) player.Volume = volume;
+    }
+
     void DisposeTray()
     {
         shuttingDown = true;
+        try { volumeSetting.Save(volume); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.WriteLine(error);
+        }
         tray.Visible = false;
         tray.ContextMenuStrip?.Dispose();
         tray.Icon?.Dispose();

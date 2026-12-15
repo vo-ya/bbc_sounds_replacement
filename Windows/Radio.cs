@@ -84,6 +84,26 @@ sealed class FollowingLibrary(string path)
     }
 }
 
+sealed class VolumeSetting(string path)
+{
+    public int Read()
+    {
+        try
+        {
+            if (File.Exists(path) && int.TryParse(File.ReadAllText(path), out int level))
+                return Math.Clamp(level, 0, 100);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return 100;
+    }
+
+    public void Save(int level)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, Math.Clamp(level, 0, 100).ToString(CultureInfo.InvariantCulture));
+    }
+}
+
 sealed class SleepTimer
 {
     public DateTimeOffset? Deadline { get; private set; }

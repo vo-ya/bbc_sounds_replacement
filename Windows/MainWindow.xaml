@@ -53,6 +53,9 @@
     <TextBlock Text="Relay" FontWeight="Bold" FontSize="25" Margin="10,0"/>
    </StackPanel>
    <Button DockPanel.Dock="Bottom" Content="Mini player" Click="OpenMini" Margin="12,4,12,12"/>
+   <Slider x:Name="MainVolume" DockPanel.Dock="Bottom" Minimum="0" Maximum="100" Margin="14,5,14,10"
+    IsMoveToPointEnabled="True" IsSnapToTickEnabled="True" TickFrequency="1" AutomationProperties.Name="Volume"/>
+   <TextBlock DockPanel.Dock="Bottom" Margin="14,4" Text="Volume" Foreground="#CBCBD4"/>
    <Button DockPanel.Dock="Bottom" Content="Following" Click="OpenFollowing" Margin="12,4"/>
    <ListBox x:Name="Stations" Margin="10,0,10,10" DisplayMemberPath="Name" SelectionChanged="SelectStation" AutomationProperties.Name="Stations"/>
   </DockPanel>

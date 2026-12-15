@@ -60,6 +60,16 @@ var folder = Directory.CreateTempSubdirectory();
 try
 {
     string path = Path.Combine(folder.FullName, "Following.json");
+    var volumePath = Path.Combine(folder.FullName, "volume");
+    var volume = new VolumeSetting(volumePath);
+    Check(volume.Read() == 100, "Default volume");
+    foreach (int level in new[] { 0, 37, 100 })
+    {
+        volume.Save(level);
+        Check(new VolumeSetting(volumePath).Read() == level, "Restore saved volume");
+    }
+    File.WriteAllText(volumePath, "-10");
+    Check(volume.Read() == 0, "Clamp invalid volume");
     var library = new FollowingLibrary(path);
     library.Save([new("radio", "brand", "Show")]);
     var valid = File.ReadAllText(path);
