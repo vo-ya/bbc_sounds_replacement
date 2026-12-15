@@ -90,11 +90,19 @@ struct Show: Codable, Identifiable {
     private var streamRequest: Task<Void,Never>?
     var live: Bool { local == nil && episode == nil }
     private(set) var episodeContainer: String?
-    func listen(_ item:Listing, container:String? = nil) {
+    private func cancelStreamRequest() {
         streamRequest?.cancel()
+        streamRequest = nil
+        resolving = nil
+    }
+    func listen(_ item:Listing, container:String? = nil) {
+        let cancelOnly = resolving == item.id
+        cancelStreamRequest()
+        if cancelOnly { return }
         resolving = item.id
         streamRequest = Task {
             do {
+                try Task.checkCancellation()
                 let url = try await BBC.stream(item)
                 try Task.checkCancellation()
                 play(remote:(item,url))
@@ -199,8 +207,7 @@ struct Show: Codable, Identifiable {
     }
     func play(_ station:Station? = nil, from date:Date? = nil, file:URL? = nil, remote:(Listing,URL)? = nil) {
         guard let url = remote?.1 ?? file ?? station?.url else { return }
-        streamRequest?.cancel()
-        resolving = nil
+        cancelStreamRequest()
         episodeContainer = remote?.0.container?.id
         episode = remote?.0
         drag = nil
@@ -217,6 +224,7 @@ struct Show: Codable, Identifiable {
         player.seek(to:CMTime(seconds:range.start.seconds + min(length,max(0,seconds)),preferredTimescale:600))
     }
     func toggle() {
+        cancelStreamRequest()
         if wantsPlay { player.pause() }
         else {
             if !live && position >= length-0.3 { seek(0) }
