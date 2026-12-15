@@ -109,22 +109,34 @@ enum BBC {
         defaults.set(try? JSONEncoder().encode(followed),forKey:"followedShows")
     }
 
-    func refreshShows(loader:@Sendable (String) async throws -> BBC.Page = {
+    func refreshShows(loader:@escaping @Sendable (String) async throws -> BBC.Page = {
         try await BBC.episodes($0,offset:0)
     }) async {
         let key = UUID()
         refreshID = key
         refreshing = true
         defer { if refreshID == key { refreshing = false } }
-        for show in followed {
-            let page = try? await loader(show.id)
-            guard !Task.isCancelled, key == refreshID else { return }
-            guard followed.contains(where:{ $0.id == show.id }) else { continue }
-            if let page {
-                latest[show.id] = page.data.first
-                followingErrors.remove(show.id)
-            } else {
-                followingErrors.insert(show.id)
+        var pending = followed.map(\.id).makeIterator()
+        await withTaskGroup(of:(String,BBC.Page?).self) { group in
+            func enqueue() {
+                if let id = pending.next() {
+                    group.addTask { (id,try? await loader(id)) }
+                }
+            }
+            for _ in 0..<4 { enqueue() }
+            for await (id,page) in group {
+                guard !Task.isCancelled, key == refreshID else {
+                    group.cancelAll()
+                    break
+                }
+                enqueue()
+                guard followed.contains(where:{ $0.id == id }) else { continue }
+                if let page {
+                    latest[id] = page.data.first
+                    followingErrors.remove(id)
+                } else {
+                    followingErrors.insert(id)
+                }
             }
         }
     }

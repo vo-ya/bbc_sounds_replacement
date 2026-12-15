@@ -1,5 +1,17 @@
 import Foundation
 
+actor RefreshProbe {
+    var active = 0, peak = 0, calls = 0
+    func load() async throws -> BBC.Page {
+        active += 1
+        calls += 1
+        peak = max(peak,active)
+        defer { active -= 1 }
+        try await Task.sleep(for:.milliseconds(50))
+        return BBC.Page(total:0,data:[])
+    }
+}
+
 actor SampleLoader {
     var calls = [String]()
     func load(_ id:String) throws -> BBC.Page {
@@ -78,6 +90,14 @@ actor SampleLoader {
         precondition(library.latest.isEmpty && library.followingErrors.isEmpty)
         library.toggleShow("show",title:"Test series")
         precondition(Catalogue(defaults:defaults).followed.isEmpty && library.home == .stations)
+        let probe = RefreshProbe()
+        for i in 0..<8 { library.toggleShow(String(i),title:String(i)) }
+        await library.refreshShows { _ in try await probe.load() }
+        let peak = await probe.peak
+        let count = await probe.calls
+        precondition((2...4).contains(peak) && count == 8)
+        print("Following refresh peak",peak,"requests",count)
+        for i in 0..<8 { library.toggleShow(String(i),title:String(i)) }
         print("Follow, restore, update, offline fallback and unfollow passed")
         if CommandLine.arguments.contains("--live") {
             let live = Catalogue(defaults:defaults)
