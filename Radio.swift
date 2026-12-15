@@ -2,6 +2,13 @@ import Combine
 import SwiftUI
 import AVFoundation
 
+func elapsed(_ value:Double) -> String {
+    guard value.isFinite, value >= 0, value < Double(Int.max) else { return "–:––" }
+    let seconds = Int(value)
+    if seconds >= 3600 { return String(format:"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60) }
+    return String(format:"%d:%02d",seconds/60,seconds%60)
+}
+
 struct Station: Identifiable, Hashable {
     let id, pool, badge, hex, name: String
     var url: URL {
@@ -181,6 +188,15 @@ struct Show: Codable, Identifiable {
     var position: Double {
         guard let range, player.currentTime().seconds.isFinite else { return 0 }
         return min(length,max(0,player.currentTime().seconds - range.start.seconds))
+    }
+    var spokenPosition: String {
+        guard length > 0 else { return "Unavailable" }
+        let value = drag ?? position
+        if live {
+            let delay = length - value
+            return delay < 30 ? "Live" : elapsed(delay) + " behind live"
+        }
+        return elapsed(value) + " of " + elapsed(length)
     }
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
     init(automaticUpdates:Bool = false, preferences:UserDefaults = .standard) {

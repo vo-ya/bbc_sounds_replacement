@@ -184,7 +184,7 @@ struct RelayMenu: View {
         return VStack(spacing:3) {
             Slider(value:Binding(get:{ r.drag ?? r.position },set:{ r.drag = $0 }),in:0...max(1,r.length)) { editing in
                 if !editing, let target = r.drag { r.seek(target); r.drag = nil }
-            }.disabled(r.length == 0).accessibilityLabel("Playback position")
+            }.disabled(r.length == 0).accessibilityLabel("Playback position").accessibilityValue(r.spokenPosition)
             HStack {
                 Text(r.live ? time(date.addingTimeInterval(value-r.position)) : elapsed(value))
                 Spacer()

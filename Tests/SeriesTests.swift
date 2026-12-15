@@ -77,6 +77,11 @@ import AVFoundation
         radio.toggle()
         radio.tick(at:now.addingTimeInterval(2000))
         precondition(radio.wantsPlay)
+        precondition(elapsed(3599) == "59:59" && elapsed(3661) == "1:01:01")
+        precondition(elapsed(.infinity) == "–:––")
+        radio.drag = 5
+        precondition(radio.spokenPosition == "0:05 of 0:10")
+        radio.drag = nil
         radio.seek(5)
         try await Task.sleep(for:.milliseconds(250))
         radio.toggle()

@@ -27,7 +27,6 @@ import AVFoundation
 let orange = Color(red:1,green:0.38,blue:0.12)
 let ink = Color(white:0.065)
 func time(_ date: Date) -> String { date.formatted(date:.omitted,time:.shortened) }
-func elapsed(_ value: Double) -> String { String(format:"%d:%02d",Int(value)/60,Int(value)%60) }
 
 struct Home: View {
     @ObservedObject var r: Radio
@@ -223,14 +222,18 @@ struct Home: View {
                 Text(r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
             }.frame(width:160,alignment:.leading)
             Button { r.seek(r.position-30) } label:{ Image(systemName:"gobackward.30").font(.title2) }
+                .accessibilityLabel("Back 30 seconds").disabled(r.length == 0)
             Button {
                 if r.player.currentItem == nil { r.play(r.station) } else { r.toggle() }
             } label:{ Image(systemName:r.wantsPlay ? "pause.circle.fill" : "play.circle.fill").font(.system(size:42)).foregroundStyle(orange) }
+                .accessibilityLabel(r.wantsPlay ? "Pause" : "Play")
             Button { r.seek(r.position+30) } label:{ Image(systemName:"goforward.30").font(.title2) }
+                .accessibilityLabel("Forward 30 seconds").disabled(r.length == 0)
             VStack(spacing:3) {
                 Slider(value:Binding(get:{ r.drag ?? r.position },set:{r.drag = $0}),in:0...max(1,r.length)) { editing in
                     if !editing,let value = r.drag { r.seek(value); r.drag = nil }
-                }.disabled(r.length == 0)
+                }.disabled(r.length == 0).accessibilityLabel("Playback position")
+                    .accessibilityValue(r.spokenPosition)
                 if r.length > 0 {
                     HStack {
                         Text(r.live ? time(r.clock.addingTimeInterval(-r.position)) : "0:00")
