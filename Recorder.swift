@@ -19,6 +19,21 @@ enum Recorder {
         }
         throw failure("BBC rewind playlist unavailable. Please try again.")
     }
+    // FFmpeg counts live segments backwards from the end of the playlist.
+    static func startPoint(_ lines:[String], offset:Double) throws -> (index:Int, skip:Double) {
+        let segments = lines.filter { $0.hasPrefix("#EXTINF:") }
+        var remaining = offset
+        for (index, line) in segments.enumerated() {
+            guard let duration = Double(line.dropFirst(8).prefix { $0 != "," }),
+                  duration.isFinite, duration > 0 else { throw failure("Invalid segment duration.") }
+            if remaining < duration || index == segments.count - 1 {
+                return (index - segments.count, remaining)
+            }
+            remaining -= duration
+        }
+        throw failure("No playable segments.")
+    }
+
     @discardableResult static func save(_ show:Show) async throws -> Bool {
         if FileManager.default.fileExists(atPath:show.file.path) { return false }
         guard let ffmpeg = ["/opt/homebrew/bin/ffmpeg","/usr/local/bin/ffmpeg"].first(where:FileManager.default.isExecutableFile) else {
@@ -31,20 +46,15 @@ enum Recorder {
         guard let stamp = lines.first(where:{ $0.hasPrefix(prefix) }),
               let first = iso.date(from:String(stamp.dropFirst(prefix.count))) ?? ISO8601DateFormatter().date(from:String(stamp.dropFirst(prefix.count))) else { throw failure("Invalid broadcast timestamp.") }
         guard show.start >= first else { throw failure("The start is outside the available rewind window.") }
-        let segments = lines.filter { $0.hasPrefix("#EXTINF:") }
-        guard let line = segments.first, let duration = Double(line.dropFirst(8).prefix(while: { $0 != "," })), duration > 0 else {
-            throw failure("No playable segments.")
-        }
-        let offset = show.start.timeIntervalSince(first)
-        let index = min(segments.count-1,Int(offset/duration))
+        let point = try startPoint(lines, offset:show.start.timeIntervalSince(first))
         let seconds = show.end.timeIntervalSince(show.start)
         let tmp = show.file.deletingLastPathComponent().appendingPathComponent(".\(UUID()).m4a")
         defer { try? FileManager.default.removeItem(at:tmp) }
         let process = Process()
         process.executableURL = URL(fileURLWithPath:ffmpeg)
         process.arguments = ["-nostdin","-loglevel","error","-rw_timeout","30000000",
-            "-live_start_index",String(index-segments.count),"-i",show.station.url.absoluteString,
-            "-ss",String(offset-Double(index)*duration),"-t",String(seconds),"-map","0:a:0",
+            "-live_start_index",String(point.index),"-i",show.station.url.absoluteString,
+            "-ss",String(point.skip),"-t",String(seconds),"-map","0:a:0",
             "-c:a","copy","-bsf:a","aac_adtstoasc","-metadata","title=\(show.title)",tmp.path]
         let code:Int32 = try await withCheckedThrowingContinuation { continuation in
             process.terminationHandler = { continuation.resume(returning:$0.terminationStatus) }

@@ -2,6 +2,12 @@ import Foundation
 
 @main struct SeriesTests {
     static func main() throws {
+        let playlist = ["#EXTINF:4,", "#EXTINF:8,", "#EXTINF:6,"]
+        let middle = try Recorder.startPoint(playlist,offset:10)
+        precondition(middle.index == -2 && middle.skip == 6)
+        let boundary = try Recorder.startPoint(playlist,offset:12)
+        precondition(boundary.index == -1 && boundary.skip == 0)
+        precondition((try? Recorder.startPoint(["#EXTINF:nan,"],offset:0)) == nil)
         let now = Date()
         func airing(_ pid:String,_ episode:String,_ seconds:Double,_ station:String = "bbc_radio_fourfm") -> Show {
             Show(pid:pid,service_id:station,start:now.addingTimeInterval(seconds),end:now.addingTimeInterval(seconds+600),
