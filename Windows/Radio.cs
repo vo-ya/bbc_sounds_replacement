@@ -200,6 +200,12 @@ static class Radio
     public static Show? Latest(Show[] shows, string series, DateTimeOffset now) =>
         Recent(shows, now).FirstOrDefault(s => s.SeriesId == series);
 
+    public static DateTimeOffset? Skip(DateTimeOffset? position, int seconds, DateTimeOffset now)
+    {
+        var target = (position ?? now).AddSeconds(seconds);
+        return seconds > 0 && target >= now.AddSeconds(-20) ? null : target;
+    }
+
     public static string Delay(double seconds) => seconds switch
     {
         < 35 => "Live",

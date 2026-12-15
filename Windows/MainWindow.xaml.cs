@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     Station Current => (Station)Stations.SelectedItem;
     Show[] shows = [];
     DateTimeOffset start, refresh;
+    DateTimeOffset? pendingTarget;
     DateTimeOffset Playhead => start.AddMilliseconds(Math.Max(0, player?.Time ?? 0));
     bool loading, applyVolume;
 
@@ -97,6 +98,7 @@ public partial class MainWindow : Window
         player = null;
         input?.Dispose();
         input = null;
+        pendingTarget = null;
         loading = false;
         Toggle.Content = "Play";
     }
@@ -108,6 +110,7 @@ public partial class MainWindow : Window
         playback = new();
         var token = playback.Token;
         Status.Text = "Connecting…";
+        pendingTarget = target;
         loading = true;
         Toggle.Content = "Cancel";
         Update();
@@ -156,7 +159,7 @@ public partial class MainWindow : Window
         sleep.Tick(now, PauseForSleep);
         if (now >= refresh) LoadSchedule();
         RefreshRecent(now);
-        var time = player == null ? now : Playhead;
+        var time = player == null ? pendingTarget ?? now : Playhead;
         listening = shows.LastOrDefault(s => s.Start <= time && time < s.End);
         Programme.Text = listening?.Title ?? "";
         if (player?.State is VLCState.Ended or VLCState.Error) { Failed(); return; }
@@ -201,8 +204,13 @@ public partial class MainWindow : Window
         (slider == Timeline ? Toggle : mini.PlayButton).Focus();
     }
     void Live(object sender, RoutedEventArgs e) => Play(null);
-    void Back(object sender, RoutedEventArgs e) => Play((player == null ? DateTimeOffset.UtcNow : Playhead).AddSeconds(-30));
-    void Forward(object sender, RoutedEventArgs e) => Play(player == null || Playhead.AddSeconds(50) >= DateTimeOffset.UtcNow ? null : Playhead.AddSeconds(30));
+    void Skip(int seconds)
+    {
+        var now = DateTimeOffset.UtcNow;
+        Play(Radio.Skip(player == null ? pendingTarget : Playhead, seconds, now));
+    }
+    void Back(object sender, RoutedEventArgs e) => Skip(-30);
+    void Forward(object sender, RoutedEventArgs e) => Skip(30);
     void Replay(object sender, RoutedEventArgs e)
     {
         if (Recent.SelectedItem is Show show) Play(show.Start);
