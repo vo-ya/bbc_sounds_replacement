@@ -242,7 +242,8 @@ static class Radio
 }
 
 // Feed consecutive MPEG-TS segments to VLC. Keep the buffer bounded even when paused.
-class Broadcast(Station station, List<Segment> parts, int index)
+class Broadcast(Station station, List<Segment> parts, int index,
+                Func<Uri, CancellationToken, Task<byte[]>>? fetch = null)
 {
     public async Task<byte[]> Next(CancellationToken token)
     {
@@ -258,8 +259,23 @@ class Broadcast(Station station, List<Segment> parts, int index)
                 await Task.Delay(1500, token);
             }
         }
-        var audio = await Radio.Client.GetByteArrayAsync(parts[index].Url, token);
-        index++;
-        return audio;
+        var url = parts[index].Url;
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var audio = await (fetch ?? Radio.Client.GetByteArrayAsync)(url, token);
+                if (audio.Length == 0) throw new HttpRequestException("Empty audio segment.");
+                index++;
+                return audio;
+            }
+            catch (Exception error) when (attempt < 2 && !token.IsCancellationRequested &&
+                (error is TaskCanceledException || error is HttpRequestException http &&
+                (http.StatusCode == null || (int)http.StatusCode >= 500 || (int)http.StatusCode == 408)))
+            {
+                await Task.Delay(250 << attempt, token);
+            }
+        }
     }
 }

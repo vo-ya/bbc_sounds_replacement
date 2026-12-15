@@ -24,6 +24,22 @@ var boundary = DateTimeOffset.Parse("2026-01-03T00:00:05.400Z");
 Check(sample[1].Start == boundary && sample[1].Url.AbsolutePath.EndsWith("/b.ts"), "Segment time and URL");
 Check(Radio.Position(sample, boundary.AddMilliseconds(-1)) == 0 && Radio.Position(sample, boundary) == 1, "Seek boundary");
 Check(Radio.Position(sample, DateTimeOffset.MinValue) == 0 && Radio.Position(sample, null) == 0, "Short playlist");
+int requests = 0;
+var retry = new Broadcast(stations[0], sample, 0, (url, _) =>
+{
+    if (++requests == 1) throw new System.Net.Http.HttpRequestException();
+    return Task.FromResult(new byte[] { (byte)(url == sample[0].Url ? 1 : 2) });
+});
+Check((await retry.Next(default))[0] == 1 && (await retry.Next(default))[0] == 2 && requests == 3, "Retry without skipping");
+requests = 0;
+var denied = new Broadcast(stations[0], sample, 0, (_, _) =>
+{
+    requests++;
+    throw new System.Net.Http.HttpRequestException("Denied", null, System.Net.HttpStatusCode.Forbidden);
+});
+try { await denied.Next(default); } catch (System.Net.Http.HttpRequestException) { }
+try { await denied.Next(new CancellationToken(true)); } catch (OperationCanceledException) { }
+Check(requests == 1, "No retry for denied or cancelled streams");
 var schedule = Radio.ParseSchedule(stations[0], """
 {"data":[null, {}, {"service_id":"bbc_radio_fourfm","start":"bad"},
  {"service_id":"bbc_radio_fourfm","start":"2026-01-02T23:00:00Z","end":"2026-01-02T22:00:00Z","programme":{"titles":{"primary":"Invalid"}}},
