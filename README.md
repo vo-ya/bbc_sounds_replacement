@@ -125,10 +125,11 @@ Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a succe
 
 ## Development
 
-For Windows, see [build instructions and tests](Windows/README.md#development). The Mac checks below use the internet. The playback tests run muted.
+For Windows, see [build instructions and tests](Windows/README.md#development). Start with the offline checks. The other Mac checks use the internet. The playback tests run muted.
 
 | Command | What it checks |
 | --- | --- |
+| `bash Tests/test.sh --offline` | Local audio, sleep timer, resume, queue recovery, schedule parsing, favourites and pagination without BBC requests or FFmpeg |
 | `bash Tests/test.sh` | Series rules, live rewind, playback and two short temporary recordings |
 | `bash Tests/demand.sh` | Favourite selection, refresh, search, pagination, playback and seeking |
 | `SSL_CERT_FILE=/etc/ssl/cert.pem python3 check.py` | Live playlists, media segments and schedules |
