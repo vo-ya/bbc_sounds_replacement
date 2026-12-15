@@ -135,6 +135,19 @@ struct Show: Codable, Identifiable {
     }
     @Published var active = Set<String>()
     let player = AVPlayer()
+    private let preferences: UserDefaults
+    @Published private(set) var muted = false
+    @Published var volume: Double = 1 {
+        didSet {
+            player.volume = Float(volume)
+            preferences.set(volume,forKey:"relayVolume")
+            if muted && volume > 0 { toggleMute() }
+        }
+    }
+    func toggleMute() {
+        muted.toggle()
+        player.isMuted = muted
+    }
     var pending: Date?
     @Published var wantsPlay = false
     private var playbackTimer: AnyCancellable?
@@ -170,7 +183,12 @@ struct Show: Codable, Identifiable {
         return min(length,max(0,player.currentTime().seconds - range.start.seconds))
     }
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
-    init(automaticUpdates:Bool = false) {
+    init(automaticUpdates:Bool = false, preferences:UserDefaults = .standard) {
+        self.preferences = preferences
+        if let saved = preferences.object(forKey:"relayVolume") as? Double {
+            volume = min(1,max(0,saved))
+            player.volume = Float(volume)
+        }
         // Playback continues when the main window is closed.
         if automaticUpdates {
             playbackTimer = Timer.publish(every:0.5,on:.main,in:.common).autoconnect()

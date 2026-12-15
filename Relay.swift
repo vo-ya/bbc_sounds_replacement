@@ -243,8 +243,8 @@ struct Home: View {
             if let station = r.playing {
                 Button("● LIVE") { r.returnToLive() }.foregroundStyle(orange).help("Return to live " + station.name)
             }
-            Image(systemName:"speaker.wave.2.fill")
-            Slider(value:Binding(get:{Double(r.player.volume)},set:{r.player.volume = Float($0)})).frame(width:84)
+            MuteButton(r:r)
+            Slider(value:$r.volume).frame(width:84).accessibilityLabel("Volume")
         }.padding(.horizontal,24).frame(height:83).background(Color(white:0.12))
     }
 }

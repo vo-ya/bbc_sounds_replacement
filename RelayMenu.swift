@@ -1,6 +1,17 @@
 import SwiftUI
 import AVFoundation
 
+struct MuteButton: View {
+    @ObservedObject var r: Radio
+    var body: some View {
+        let label = r.muted ? "Unmute Relay" : "Mute Relay"
+        Button { r.toggleMute() } label: {
+            Image(systemName:r.muted ? "speaker.slash.fill" : "speaker.wave.1.fill")
+                .frame(width:20,height:20)
+        }.help(label).accessibilityLabel(label)
+    }
+}
+
 struct RelayMenu: View {
     @ObservedObject var r: Radio
     @ObservedObject var catalogue: Catalogue
@@ -57,8 +68,8 @@ struct RelayMenu: View {
                 }.disabled(r.resolving != nil)
             }
             HStack {
-                Image(systemName:"speaker.fill")
-                Slider(value:Binding(get:{ Double(r.player.volume) },set:{ r.player.volume = Float($0) }))
+                MuteButton(r:r)
+                Slider(value:$r.volume)
                     .accessibilityLabel("Volume")
                 Image(systemName:"speaker.wave.3.fill")
             }.foregroundStyle(.secondary).controlSize(.small)

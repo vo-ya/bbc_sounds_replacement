@@ -34,7 +34,16 @@ import AVFoundation
         let decoded = try Show.decodeSchedule(mixed,station:Station.all[0])
         precondition(decoded.map(\.id) == [first.id])
         precondition((try? Show.decodeSchedule(mixed,station:Station.all[1])) == nil)
-        let radio = Radio()
+        let suite = "RelayTests." + UUID().uuidString
+        let prefs = UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        let radio = Radio(preferences:prefs)
+        radio.volume = 0.25
+        radio.toggleMute()
+        precondition(radio.player.isMuted && radio.player.volume == 0.25)
+        radio.toggleMute()
+        precondition(!radio.player.isMuted && radio.player.volume == 0.25)
+        precondition(Radio(preferences:prefs).player.volume == 0.25)
         let item = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"News"}}"#.utf8))
         radio.listen(item)
         precondition(radio.resolving == item.id)
