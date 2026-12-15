@@ -79,6 +79,7 @@ Click the waveform in the macOS menu bar to control Relay even when the main win
 
 Click the station or source name to switch to another live station. The waveform animates during playback, and the background picks up colours from the artwork.
 
+- Choose **Sleep** to pause after 15, 30 or 60 minutes. Click the displayed stop time to change or cancel the timer. Scheduled recordings continue.
 - Click the pin to keep a movable player above other windows. Click it again to unpin.
 - Click the heart to follow or unfollow a show in **On demand → Following**. The heart appears when Relay can identify the series.
 - Pause or resume, drag the timeline, skip 30 seconds or adjust the volume. Once you’re at least 30 seconds behind live radio, the timeline shows the delay. **Go Live** returns to the current broadcast.

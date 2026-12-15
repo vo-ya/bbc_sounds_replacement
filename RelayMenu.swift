@@ -69,6 +69,17 @@ struct RelayMenu: View {
                     NSApp.activate(ignoringOtherApps:true)
                 } label: { Label("Show Relay",systemImage:"macwindow") }
                 Spacer()
+                Menu {
+                    ForEach([15,30,60],id:\.self) { minutes in
+                        Button("\(minutes) minutes") { r.setSleepTimer(minutes:minutes) }
+                    }
+                    if r.sleepDeadline != nil {
+                        Button("Cancel timer") { r.setSleepTimer(minutes:nil) }
+                    }
+                } label: {
+                    Label(r.sleepDeadline.map { time($0) } ?? "Sleep",systemImage:"moon.fill")
+                }.menuStyle(.borderlessButton).fixedSize().help("Sleep timer")
+                Spacer()
                 Button("Quit Relay") { NSApp.terminate(nil) }.foregroundStyle(.secondary)
             }.font(.callout)
         }

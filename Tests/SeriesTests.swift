@@ -46,6 +46,28 @@ import AVFoundation
         await Task.yield()
         precondition(!radio.wantsPlay && radio.resolving == nil && radio.message == nil)
         let days = Show.scheduleDays(around:now)
+        let audioURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        defer { try? FileManager.default.removeItem(at:audioURL) }
+        let format = AVAudioFormat(standardFormatWithSampleRate:8000,channels:1)!
+        let buffer = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:80000)!
+        buffer.frameLength = buffer.frameCapacity
+        try AVAudioFile(forWriting:audioURL,settings:format.settings).write(from:buffer)
+        radio.player.isMuted = true
+        radio.play(file:audioURL)
+        for _ in 0..<100 where radio.player.timeControlStatus != .playing {
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        precondition(radio.player.rate > 0)
+        radio.setSleepTimer(minutes:15)
+        radio.setSleepTimer(minutes:nil)
+        radio.tick(at:now.addingTimeInterval(1000))
+        precondition(radio.player.rate > 0)
+        radio.setSleepTimer(minutes:30)
+        radio.tick(at:radio.sleepDeadline!)
+        precondition(!radio.wantsPlay && radio.player.rate == 0 && radio.sleepDeadline == nil)
+        radio.toggle()
+        radio.tick(at:now.addingTimeInterval(2000))
+        precondition(radio.wantsPlay)
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         radio.player.isMuted = true
         radio.play(file:missing)

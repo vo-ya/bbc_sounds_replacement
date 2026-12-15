@@ -237,8 +237,19 @@ struct Show: Codable, Identifiable {
         }
         wantsPlay.toggle()
     }
-    func tick() {
-        now = Date()
+    @Published private(set) var sleepDeadline: Date?
+    func setSleepTimer(minutes:Int?) {
+        sleepDeadline = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
+    }
+
+    func tick(at instant:Date = Date()) {
+        now = instant
+        if let deadline = sleepDeadline, instant >= deadline {
+            sleepDeadline = nil
+            cancelStreamRequest()
+            player.pause()
+            wantsPlay = false
+        }
         if let item = player.currentItem {
             if item.status == .failed {
                 message = item.error?.localizedDescription ?? "Stream unavailable. Try the BBC directory."
