@@ -1,6 +1,7 @@
 using LibVLCSharp.Shared;
 using System;
 using System.Linq;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -39,6 +40,23 @@ Check(schedule[0].Name == "News" && schedule[0].Title == "News — Tonight" && s
 Check(schedule[0].Image?.AbsolutePath == "/images/ic/640x360/cover.jpg", "Artwork sizing");
 Check(schedule[1].Image == null && schedule[1].SeriesId == null, "Missing metadata");
 Check(Radio.Latest(schedule, "b", boundary) == schedule[0] && Radio.Latest(schedule, "b", boundary.AddHours(6)) == null, "Following replay window");
+var folder = Directory.CreateTempSubdirectory();
+try
+{
+    string path = Path.Combine(folder.FullName, "Following.json");
+    var library = new FollowingLibrary(path);
+    library.Save([new("radio", "brand", "Show")]);
+    var valid = File.ReadAllText(path);
+    File.WriteAllText(path, "[null,{},42," + valid.Substring(1));
+    var recovered = library.Load();
+    library.Save(recovered);
+    Check(recovered.Single().Name == "Show" && folder.GetFiles("*.bak").Length == 1, "Recover valid entries");
+    File.WriteAllText(path, "[");
+    try { library.Load(); } catch (System.Text.Json.JsonException) { }
+    try { library.Save([]); } catch (InvalidDataException) { }
+    Check(File.ReadAllText(path) == "[", "Preserve damaged file");
+}
+finally { folder.Delete(true); }
 var timer = new SleepTimer();
 int pauses = 0;
 timer.Set(boundary, 15);

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -14,7 +13,7 @@ public partial class MainWindow
     readonly MiniPlayer mini = new();
     readonly Forms.NotifyIcon tray = new();
     bool shuttingDown;
-    readonly string library = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Relay", "Following.json");
+    readonly FollowingLibrary library = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Relay", "Following.json"));
     List<FollowedShow> followed = [];
     readonly ReplayLookup replayLookup = new();
     Show? listening;
@@ -57,11 +56,8 @@ public partial class MainWindow
 
     void SetupTray()
     {
-        if (File.Exists(library))
-        {
-            try { followed = JsonSerializer.Deserialize<List<FollowedShow>>(File.ReadAllText(library)) ?? []; }
-            catch (Exception) { MessageBox.Show("Could not read your followed shows.", "Relay"); }
-        }
+        try { followed = library.Load(); }
+        catch (Exception) { MessageBox.Show("Could not read Following.json. Restore it and restart Relay to save changes.", "Relay"); }
         tray.Text = "Relay";
         tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         tray.MouseClick += (_, e) =>
@@ -165,9 +161,7 @@ public partial class MainWindow
             updated.Add(show);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(library)!);
-            File.WriteAllText(library + ".tmp", JsonSerializer.Serialize(updated));
-            File.Move(library + ".tmp", library, true);
+            library.Save(updated);
             followed = updated;
             Update();
         }

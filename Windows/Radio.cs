@@ -43,6 +43,47 @@ sealed class ReplayLookup
     }
 }
 
+sealed class FollowingLibrary(string path)
+{
+    bool unreadable, needsBackup;
+
+    public List<FollowedShow> Load()
+    {
+        if (!File.Exists(path)) return [];
+        unreadable = true;
+        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        var entries = new List<FollowedShow>();
+        foreach (var row in doc.RootElement.EnumerateArray())
+        {
+            try
+            {
+                var show = row.Deserialize<FollowedShow>();
+                if (show is { Name.Length: > 0, StationId.Length: > 0, SeriesId.Length: > 0 })
+                    entries.Add(show);
+            }
+            catch (JsonException) { }
+        }
+        needsBackup = entries.Count != doc.RootElement.GetArrayLength();
+        unreadable = false;
+        return entries.DistinctBy(s => (s.StationId, s.SeriesId)).ToList();
+    }
+
+    public void Save(List<FollowedShow> entries)
+    {
+        if (unreadable) throw new InvalidDataException("Following file needs recovery.");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Guid.NewGuid() + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(entries));
+            if (needsBackup) File.Copy(path, path + "." + Guid.NewGuid() + ".bak");
+            File.Move(temp, path, true);
+            needsBackup = false;
+        }
+        finally { File.Delete(temp); }
+    }
+}
+
 sealed class SleepTimer
 {
     public DateTimeOffset? Deadline { get; private set; }
