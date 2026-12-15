@@ -40,6 +40,10 @@ var denied = new Broadcast(stations[0], sample, 0, (_, _) =>
 try { await denied.Next(default); } catch (System.Net.Http.HttpRequestException) { }
 try { await denied.Next(new CancellationToken(true)); } catch (OperationCanceledException) { }
 Check(requests == 1, "No retry for denied or cancelled streams");
+Check(Radio.RewindMinutes(sample, sample[0].Start.AddMinutes(42)) == 42, "Short rewind window");
+Check(Radio.RewindMinutes(sample, sample[0].Start.AddHours(8)) == 360, "Rewind cap");
+Check(!Radio.CanStart(sample, sample[0].Start.AddSeconds(-1), true), "Expired replay");
+Check(Radio.CanStart(sample, sample[0].Start, true) && Radio.CanStart(sample, null, false), "Available replay");
 var schedule = Radio.ParseSchedule(stations[0], """
 {"data":[null, {}, {"service_id":"bbc_radio_fourfm","start":"bad"},
  {"service_id":"bbc_radio_fourfm","start":"2026-01-02T23:00:00Z","end":"2026-01-02T22:00:00Z","programme":{"titles":{"primary":"Invalid"}}},

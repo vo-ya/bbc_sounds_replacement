@@ -262,6 +262,12 @@ static class Radio
     public static async Task<List<Segment>> Load(Station station, CancellationToken token) =>
         Parse(station.Playlist, await Client.GetStringAsync(station.Playlist, token));
 
+    public static double RewindMinutes(List<Segment> parts, DateTimeOffset now) =>
+        Math.Clamp((now - parts[0].Start).TotalMinutes, 0, 360);
+
+    public static bool CanStart(List<Segment> parts, DateTimeOffset? target, bool requireStart) =>
+        !requireStart || target == null || target >= parts[0].Start;
+
     public static int Position(List<Segment> parts, DateTimeOffset? target) =>
         target == null ? Math.Max(0, parts.Count - 3) :
         Math.Max(0, parts.FindLastIndex(s => s.Start <= target));

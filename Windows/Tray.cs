@@ -205,7 +205,7 @@ public partial class MainWindow
                     }
                     Stop();
                     Stations.SelectedItem = station;
-                    Play(show.Start);
+                    Play(show.Start, requireStart:true);
                 }
                 catch (Exception) when (token.IsCancellationRequested) { }
                 catch (Exception) { MessageBox.Show("Could not load the programme schedule.", "Relay"); }

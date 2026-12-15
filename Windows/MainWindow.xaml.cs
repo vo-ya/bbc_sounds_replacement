@@ -60,6 +60,8 @@ public partial class MainWindow : Window
         Heading.Text = Current.Name;
         shows = [];
         Search.Clear();
+        Timeline.Minimum = mini.Position.Minimum = -360;
+        RewindLabel.Text = "Up to 6 hours ago";
         listening = null;
         Recent.ItemsSource = null;
         Programme.Text = "";
@@ -103,7 +105,7 @@ public partial class MainWindow : Window
         Toggle.Content = "Play";
     }
 
-    async void Play(DateTimeOffset? target)
+    async void Play(DateTimeOffset? target, bool requireStart = false)
     {
         Stop();
         playback.Dispose();
@@ -118,6 +120,16 @@ public partial class MainWindow : Window
         {
             var parts = await Radio.Load(Current, token);
             if (token.IsCancellationRequested) return;
+            var minutes = Radio.RewindMinutes(parts, DateTimeOffset.UtcNow);
+            Timeline.Minimum = mini.Position.Minimum = -minutes;
+            RewindLabel.Text = minutes >= 360 ? "6 hours ago" : $"{(int)minutes} min ago";
+            if (!Radio.CanStart(parts, target, requireStart))
+            {
+                Stop();
+                Status.Text = "Programme start outside the available rewind window.";
+                MessageBox.Show(Status.Text, "Relay");
+                return;
+            }
             var index = Radio.Position(parts, target);
             start = parts[index].Start;
             input = new(new Broadcast(Current, parts, index), token);
@@ -213,7 +225,7 @@ public partial class MainWindow : Window
     void Forward(object sender, RoutedEventArgs e) => Skip(30);
     void Replay(object sender, RoutedEventArgs e)
     {
-        if (Recent.SelectedItem is Show show) Play(show.Start);
+        if (Recent.SelectedItem is Show show) Play(show.Start, requireStart:true);
     }
     void ReplayKey(object sender, KeyEventArgs e)
     {
