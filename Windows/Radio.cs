@@ -41,8 +41,26 @@ static class Radio
             var url = $"https://rms.api.bbc.co.uk/v2/broadcasts?service={station.Id}&date={date:yyyy-MM-dd}&limit=100";
             return ParseSchedule(station, await Client.GetStringAsync(url, token));
         }
-        var days = await Task.WhenAll(Fetch(day.AddDays(-1)), Fetch(day));
-        return days.SelectMany(d => d).Distinct().OrderBy(s => s.Start).ToArray();
+        return await CombineDays(Fetch(day.AddDays(-1)), Fetch(day), token);
+    }
+
+    internal static async Task<Show[]> CombineDays(Task<List<Show>> previous, Task<List<Show>> today,
+                                                   CancellationToken token)
+    {
+        async Task<List<Show>?> Available(Task<List<Show>> request)
+        {
+            try { return await request; }
+            catch (Exception error) when (error is HttpRequestException or JsonException or TaskCanceledException)
+            {
+                token.ThrowIfCancellationRequested();
+                return null;
+            }
+        }
+        var days = await Task.WhenAll(Available(previous), Available(today));
+        token.ThrowIfCancellationRequested();
+        var rows = days.OfType<List<Show>>().SelectMany(d => d).Distinct().OrderBy(s => s.Start).ToArray();
+        if (rows.Length == 0) throw new InvalidDataException("Schedule unavailable.");
+        return rows;
     }
 
     public static List<Show> ParseSchedule(Station station, string json)

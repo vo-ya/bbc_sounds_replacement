@@ -38,6 +38,13 @@ Check(schedule[0].Image?.AbsolutePath == "/images/ic/640x360/cover.jpg", "Artwor
 Check(schedule[1].Image == null && schedule[1].SeriesId == null, "Missing metadata");
 Check(Radio.Latest(schedule, "b", boundary) == schedule[0] && Radio.Latest(schedule, "b", boundary.AddHours(6)) == null, "Following replay window");
 Check(Radio.Delay(34) == "Live" && Radio.Delay(35).Contains("35 sec") && Radio.Delay(735).Contains("12 min"), "Delay labels");
+var outage = Task.FromException<System.Collections.Generic.List<Show>>(new System.Net.Http.HttpRequestException());
+var available = Task.FromResult(schedule.ToList());
+Check((await Radio.CombineDays(outage, available, default)).SequenceEqual(schedule), "Partial schedule");
+try { await Radio.CombineDays(outage, outage, default); throw new Exception("Outage ignored"); }
+catch (System.IO.InvalidDataException) { }
+try { await Radio.CombineDays(available, outage, new CancellationToken(true)); throw new Exception("Cancellation ignored"); }
+catch (OperationCanceledException) { }
 Console.WriteLine("Offline checks passed.");
 if (!args.Contains("--live")) return;
 
