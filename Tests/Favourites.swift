@@ -53,6 +53,23 @@ actor SampleLoader {
         precondition(library.canLoadMore)
         library.apply(.init(total:4,data:[more]),more:true)
         precondition(!library.canLoadMore && library.episodes.count == 2 && library.total == 4)
+        library.selection = ("show","Test series")
+        library.apply(.init(total:2,data:[item]),more:false)
+        for more in [false,true] {
+            library.load(more:more) { _,offset in
+                precondition(offset == (more ? 1 : 0))
+                throw URLError(.timedOut)
+            }
+            await library.request?.value
+            precondition(library.error != nil && library.retryMore == more)
+            precondition(library.episodes.first?.id == item.id && !library.busy)
+        }
+        library.load(more:library.retryMore) { _,offset in
+            precondition(offset == 1)
+            return BBC.Page(total:2,data:[more])
+        }
+        await library.request?.value
+        precondition(library.episodes.count == 2 && library.error == nil)
         await library.refreshShows { _ in BBC.Page(total:1,data:[item]) }
         precondition(library.latest["show"]?.id == item.id)
         await library.refreshShows { _ in throw URLError(.timedOut) }

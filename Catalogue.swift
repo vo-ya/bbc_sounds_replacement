@@ -149,7 +149,8 @@ enum BBC {
     }
     @Published var busy = false
     @Published var error: String?
-    private var request: Task<Void,Never>?
+    private(set) var request: Task<Void,Never>?
+    private(set) var retryMore = false
     private var searchTerm = ""
     var canReturn: Bool { selection != nil && !searchTerm.isEmpty }
 
@@ -233,6 +234,11 @@ enum BBC {
     func open(_ show:(String,String)?) {
         section = .results
         selection = show
+        series = []
+        episodes = []
+        total = 0
+        nextOffset = 0
+        canLoadMore = false
         if let key = show?.0, key.hasPrefix("network:"), let page = feeds[String(key.dropFirst(8))] {
             request?.cancel()
             error = nil
@@ -243,16 +249,19 @@ enum BBC {
         }
         load()
     }
-    func load(more:Bool = false) {
+    func load(more:Bool = false,
+              loader:@escaping (String,Int) async throws -> BBC.Page = BBC.episodes) {
         request?.cancel()
         busy = true
         error = nil
-        if !more { series = []; episodes = []; total = 0; nextOffset = 0; canLoadMore = false }
+        retryMore = more
+        let offset = more ? nextOffset : 0
         request = Task {
             defer { if !Task.isCancelled { busy = false } }
             do {
+                try Task.checkCancellation()
                 if let show = selection {
-                    let page = try await BBC.episodes(show.0,offset:nextOffset)
+                    let page = try await loader(show.0,offset)
                     try Task.checkCancellation()
                     apply(page,more:more)
                 } else {

@@ -89,7 +89,7 @@ extension Home {
                         ProgressView().controlSize(.small).frame(maxWidth:.infinity)
                     } else if let error = catalogue.error {
                         Text(error)
-                        Button("Retry") { catalogue.load(more:!catalogue.episodes.isEmpty) }.foregroundStyle(orange)
+                        Button("Retry") { catalogue.load(more:catalogue.retryMore) }.foregroundStyle(orange)
                     } else if catalogue.episodes.isEmpty {
                         Text("No episodes found. Try a different show or search term.").foregroundStyle(.secondary)
                     } else if catalogue.canLoadMore {
