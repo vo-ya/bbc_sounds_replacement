@@ -92,7 +92,7 @@ extension Home {
                         Button("Retry") { catalogue.load(more:!catalogue.episodes.isEmpty) }.foregroundStyle(orange)
                     } else if catalogue.episodes.isEmpty {
                         Text("No episodes found. Try a different show or search term.").foregroundStyle(.secondary)
-                    } else if catalogue.episodes.count < catalogue.total {
+                    } else if catalogue.canLoadMore {
                         Button("Load more episodes") { catalogue.load(more:true) }.foregroundStyle(orange).padding(.vertical)
                     }
                 }

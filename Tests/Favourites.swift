@@ -46,6 +46,13 @@ actor SampleLoader {
         precondition(item.container == nil)
         let feedItem = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"Test series"},"container":{"type":"brand","id":"show"}}"#.utf8))
         precondition(feedItem.container?.id == library.followed.first?.id)
+        let more = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"second","titles":{"primary":"Next"}}"#.utf8))
+        library.apply(.init(total:4,data:[item]),more:false)
+        library.apply(.init(total:4,data:[item,more]),more:true)
+        precondition(library.nextOffset == 3 && library.episodes.map(\.id) == ["episode","second"])
+        precondition(library.canLoadMore)
+        library.apply(.init(total:4,data:[more]),more:true)
+        precondition(!library.canLoadMore && library.episodes.count == 2 && library.total == 4)
         await library.refreshShows { _ in BBC.Page(total:1,data:[item]) }
         precondition(library.latest["show"]?.id == item.id)
         await library.refreshShows { _ in throw URLError(.timedOut) }

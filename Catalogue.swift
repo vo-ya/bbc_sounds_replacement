@@ -135,6 +135,18 @@ enum BBC {
     @Published var series = [Listing]()
     @Published var episodes = [Listing]()
     @Published var total = 0
+    private(set) var nextOffset = 0
+    @Published private(set) var canLoadMore = false
+
+    func apply(_ page:BBC.Page, more:Bool) {
+        if !more { episodes = []; nextOffset = 0 }
+        var ids = Set(episodes.map(\.id))
+        let additions = page.data.filter { ids.insert($0.id).inserted }
+        nextOffset += page.data.count
+        episodes += additions
+        total = page.total
+        canLoadMore = !page.data.isEmpty && nextOffset < page.total
+    }
     @Published var busy = false
     @Published var error: String?
     private var request: Task<Void,Never>?
@@ -226,8 +238,7 @@ enum BBC {
             error = nil
             busy = false
             series = []
-            episodes = page.data
-            total = page.total
+            apply(page,more:false)
             return
         }
         load()
@@ -236,15 +247,14 @@ enum BBC {
         request?.cancel()
         busy = true
         error = nil
-        if !more { series = []; episodes = []; total = 0 }
+        if !more { series = []; episodes = []; total = 0; nextOffset = 0; canLoadMore = false }
         request = Task {
             defer { if !Task.isCancelled { busy = false } }
             do {
                 if let show = selection {
-                    let page = try await BBC.episodes(show.0,offset:episodes.count)
+                    let page = try await BBC.episodes(show.0,offset:nextOffset)
                     try Task.checkCancellation()
-                    total = page.data.isEmpty ? episodes.count : page.total
-                    episodes += page.data
+                    apply(page,more:more)
                 } else {
                     let hits = try await BBC.search(searchTerm)
                     try Task.checkCancellation()
