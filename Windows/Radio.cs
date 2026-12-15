@@ -25,6 +25,24 @@ record Show(DateTimeOffset Start, DateTimeOffset End, string Title, string Name,
     public string Label => $"{Start.LocalDateTime:ddd HH:mm}    {Title}";
 }
 
+// A background guide refresh must not supersede the listener's playback choice.
+sealed class ReplayLookup
+{
+    CancellationTokenSource? pending;
+    public CancellationToken Begin()
+    {
+        Cancel();
+        pending = new();
+        return pending.Token;
+    }
+    public void Cancel()
+    {
+        pending?.Cancel();
+        pending?.Dispose();
+        pending = null;
+    }
+}
+
 record Segment(DateTimeOffset Start, Uri Url);
 
 static class Radio

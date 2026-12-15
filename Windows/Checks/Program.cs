@@ -39,6 +39,13 @@ Check(schedule[0].Name == "News" && schedule[0].Title == "News — Tonight" && s
 Check(schedule[0].Image?.AbsolutePath == "/images/ic/640x360/cover.jpg", "Artwork sizing");
 Check(schedule[1].Image == null && schedule[1].SeriesId == null, "Missing metadata");
 Check(Radio.Latest(schedule, "b", boundary) == schedule[0] && Radio.Latest(schedule, "b", boundary.AddHours(6)) == null, "Following replay window");
+var lookup = new ReplayLookup();
+var oldChoice = lookup.Begin();
+var lastChoice = lookup.Begin();
+Check(oldChoice.IsCancellationRequested && !lastChoice.IsCancellationRequested, "Latest replay wins");
+lookup.Cancel();
+lookup.Cancel();
+Check(lastChoice.IsCancellationRequested, "Playback command supersedes replay");
 var expiry = schedule[0].Start.AddHours(6);
 Check(Radio.Recent(schedule, expiry.AddTicks(-1)).SequenceEqual(schedule.Reverse()), "Before expiry");
 Check(Radio.Recent(schedule, expiry).Single() == schedule[1] && Radio.Latest(schedule, "b", expiry) == null, "Exact expiry");

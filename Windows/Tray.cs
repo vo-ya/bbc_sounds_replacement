@@ -16,6 +16,7 @@ public partial class MainWindow
     bool shuttingDown;
     readonly string library = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Relay", "Following.json");
     List<FollowedShow> followed = [];
+    readonly ReplayLookup replayLookup = new();
     Show? listening;
     int volume = 100;
 
@@ -147,7 +148,7 @@ public partial class MainWindow
             var replay = new MenuItem { Header = "Play latest in rewind window", IsEnabled = station != null };
             replay.Click += async (_, _) =>
             {
-                var token = listings.Token;
+                var token = replayLookup.Begin();
                 try
                 {
                     var schedule = station == Current && shows.Length > 0 ? shows : await Radio.Schedule(station!, token);
@@ -161,7 +162,7 @@ public partial class MainWindow
                     Stations.SelectedItem = station;
                     Play(show.Start);
                 }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+                catch (Exception) when (token.IsCancellationRequested) { }
                 catch (Exception) { MessageBox.Show("Could not load the programme schedule.", "Relay"); }
             };
             var remove = new MenuItem { Header = "Unfollow" };

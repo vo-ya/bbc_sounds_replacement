@@ -55,6 +55,7 @@ public partial class MainWindow : Window
 
     void SelectStation(object sender, RoutedEventArgs e)
     {
+        replayLookup.Cancel();
         Heading.Text = Current.Name;
         shows = [];
         listening = null;
@@ -88,6 +89,7 @@ public partial class MainWindow : Window
 
     void Stop()
     {
+        replayLookup.Cancel();
         playback.Cancel();
         player?.Stop();
         player?.Dispose();
@@ -170,6 +172,7 @@ public partial class MainWindow : Window
 
     void PlayPause(object sender, RoutedEventArgs e)
     {
+        replayLookup.Cancel();
         if (loading) { Stop(); Status.Text = "Ready"; }
         else if (player == null) Play(null);
         else
