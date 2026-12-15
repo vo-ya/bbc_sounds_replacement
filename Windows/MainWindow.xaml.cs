@@ -40,6 +40,8 @@ public partial class MainWindow : Window
         Stations.ItemsSource = Station.Load();
         Stations.SelectedIndex = 0;
         SetupTray();
+        PreviewKeyDown += TransportShortcut;
+        mini.PreviewKeyDown += TransportShortcut;
         timer.Tick += (_, _) => Update();
         timer.Start();
         Closed += (_, _) =>
@@ -194,6 +196,21 @@ public partial class MainWindow : Window
         };
     }
 
+    void TransportShortcut(object sender, KeyEventArgs e)
+    {
+        var action = PlayerShortcuts.Resolve(e.Key.ToString(), Keyboard.Modifiers == ModifierKeys.Control,
+            Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase, e.IsRepeat);
+        switch (action)
+        {
+            case PlayerAction.Toggle: PlayPause(sender, e); break;
+            case PlayerAction.Back: Skip(-30); break;
+            case PlayerAction.Forward: Skip(30); break;
+            case PlayerAction.Live: Play(null); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
     void PlayPause(object sender, RoutedEventArgs e)
     {
         replayLookup.Cancel();
@@ -210,6 +227,7 @@ public partial class MainWindow : Window
 
     void Seek(object sender, RoutedEventArgs e)
     {
+        if (e is KeyEventArgs && Keyboard.Modifiers != ModifierKeys.None) return;
         if (e is KeyEventArgs k && k.Key is not (Key.Left or Key.Right or Key.Home or Key.End or Key.PageUp or Key.PageDown)) return;
         var slider = (System.Windows.Controls.Slider)sender;
         Play(slider.Value >= 0 ? null : DateTimeOffset.UtcNow.AddMinutes(slider.Value));

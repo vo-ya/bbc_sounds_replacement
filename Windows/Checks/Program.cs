@@ -87,6 +87,14 @@ try
     Check(File.ReadAllText(path) == "[", "Preserve damaged file");
 }
 finally { folder.Delete(true); }
+foreach (var (key, expected) in new[] { ("P", PlayerAction.Toggle), ("Left", PlayerAction.Back),
+                                        ("Right", PlayerAction.Forward), ("L", PlayerAction.Live) })
+{
+    Check(PlayerShortcuts.Resolve(key, true, false, false) == expected, "Transport shortcut " + key);
+    Check(PlayerShortcuts.Resolve(key, true, true, false) == null, "Editing shortcut preserved");
+    Check(PlayerShortcuts.Resolve(key, true, false, true) == null, "Ignore auto repeat");
+    Check(PlayerShortcuts.Resolve(key, false, false, false) == null, "Require Control");
+}
 var timer = new SleepTimer();
 int pauses = 0;
 timer.Set(boundary, 15);

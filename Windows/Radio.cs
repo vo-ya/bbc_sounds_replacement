@@ -104,6 +104,24 @@ sealed class VolumeSetting(string path)
     }
 }
 
+enum PlayerAction { Toggle, Back, Forward, Live }
+
+static class PlayerShortcuts
+{
+    public static PlayerAction? Resolve(string key, bool controlOnly, bool editing, bool repeat)
+    {
+        if (!controlOnly || editing || repeat) return null;
+        return key switch
+        {
+            "P" => PlayerAction.Toggle,
+            "Left" => PlayerAction.Back,
+            "Right" => PlayerAction.Forward,
+            "L" => PlayerAction.Live,
+            _ => null
+        };
+    }
+}
+
 sealed class SleepTimer
 {
     public DateTimeOffset? Deadline { get; private set; }

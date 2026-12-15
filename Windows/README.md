@@ -18,6 +18,10 @@ Click **Mini player** in the sidebar or click Relay’s icon in the Windows syst
 - Click the pin to keep the player above other windows. Drag the artwork to move it. Press Escape or click the small × to hide it.
 - Click the heart to follow a show when the BBC supplies a series or brand ID. **Following** in either window lets you replay the latest broadcast that started within the last six hours or unfollow a show. Relay saves the list on this PC in `%LOCALAPPDATA%\Relay\Following.json`.
 
+### Keyboard controls in the source build
+
+With either player focused, **Ctrl+P** plays or pauses, **Ctrl+Left** and **Ctrl+Right** skip 30 seconds, and **Ctrl+L** returns to live radio. These shortcuts leave text fields alone.
+
 ## What to try
 
 1. Select Radio 4 and press Play. Listen for at least a minute to check that it continues across live playlist updates.
