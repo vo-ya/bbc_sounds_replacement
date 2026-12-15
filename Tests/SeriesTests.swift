@@ -149,6 +149,15 @@ import AVFoundation
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:folder) }
+        precondition(Show.recordingName(title:"News",pid:"abc") == "News - abc.m4a")
+        for title in [".Hidden","A/B:C",String(repeating:"🎶",count:70)] {
+            let filename = Show.recordingName(title:title,pid:"broadcast")
+            precondition(!filename.hasPrefix(".") && !filename.contains("/") && filename.utf8.count <= 255)
+            let testFile = folder.appendingPathComponent(filename)
+            try Data().write(to:testFile)
+            let visible = try FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles)
+            precondition(visible.contains { $0.lastPathComponent == filename })
+        }
         for i in 0..<32 {
             let url = folder.appendingPathComponent(String(i))
             try Data().write(to:url)

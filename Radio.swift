@@ -51,9 +51,23 @@ struct Show: Codable, Identifiable {
         programme.images?.first.flatMap { URL(string:$0.url.replacingOccurrences(of:"{recipe}",with:"640x360")) }
     }
     var station: Station { Station.all.first { $0.id == service_id }! }
+    static func recordingName(title:String, pid:String) -> String {
+        let unsafe = CharacterSet.controlCharacters.union(CharacterSet(charactersIn:"/:"))
+        func clean(_ value:String) -> String {
+            value.components(separatedBy:unsafe).joined(separator:"-")
+        }
+        let identifier = String(clean(pid).unicodeScalars.prefix(40))
+        let suffix = " - " + identifier + ".m4a"
+        var name = title.hasPrefix(".") ? "Relay " : ""
+        for character in clean(title).prefix(70) {
+            guard name.utf8.count + character.utf8.count + suffix.utf8.count <= 255 else { break }
+            name.append(character)
+        }
+        if name.isEmpty { name = "Relay" }
+        return name + suffix
+    }
     var file: URL {
-        let name = title.replacingOccurrences(of:"/",with:"-").replacingOccurrences(of:":",with:"-")
-        return Radio.folder.appendingPathComponent("\(name.prefix(70)) - \(pid).m4a")
+        Radio.folder.appendingPathComponent(Self.recordingName(title:title,pid:pid))
     }
     static func scheduleDays(around date:Date) -> [Date] {
         var calendar = Calendar(identifier:.gregorian)
