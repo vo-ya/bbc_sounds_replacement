@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         replayLookup.Cancel();
         Heading.Text = Current.Name;
         shows = [];
+        Search.Clear();
         listening = null;
         Recent.ItemsSource = null;
         Programme.Text = "";
@@ -136,17 +137,24 @@ public partial class MainWindow : Window
         Status.Text = "Playback failed. Press Play to retry.";
     }
 
-    void Update()
+    void FilterRecent(object sender, RoutedEventArgs e) => RefreshRecent(DateTimeOffset.UtcNow);
+
+    void RefreshRecent(DateTimeOffset now)
     {
-        var now = DateTimeOffset.UtcNow;
-        if (now >= refresh) LoadSchedule();
-        var recent = Radio.Recent(shows, now);
+        var recent = Radio.Recent(shows, now, Search.Text);
         if (Recent.ItemsSource is not Show[] visible || !recent.SequenceEqual(visible))
         {
             var selection = Recent.SelectedItem;
             Recent.ItemsSource = recent.ToArray();
             Recent.SelectedItem = selection;
         }
+    }
+
+    void Update()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (now >= refresh) LoadSchedule();
+        RefreshRecent(now);
         var time = player == null ? now : Playhead;
         listening = shows.LastOrDefault(s => s.Start <= time && time < s.End);
         Programme.Text = listening?.Title ?? "";

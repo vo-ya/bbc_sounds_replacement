@@ -46,6 +46,9 @@ Check(oldChoice.IsCancellationRequested && !lastChoice.IsCancellationRequested, 
 lookup.Cancel();
 lookup.Cancel();
 Check(lastChoice.IsCancellationRequested, "Playback command supersedes replay");
+Check(Radio.Recent(schedule, boundary, " TONIGHT ").Single().Name == "News", "Subtitle search");
+Check(!Radio.Recent(schedule, boundary, "Music").Any(), "Search respects broadcast times");
+Check(!Radio.Recent(schedule, boundary.AddHours(6), "News").Any(), "Search respects expiry");
 var expiry = schedule[0].Start.AddHours(6);
 Check(Radio.Recent(schedule, expiry.AddTicks(-1)).SequenceEqual(schedule.Reverse()), "Before expiry");
 Check(Radio.Recent(schedule, expiry).Single() == schedule[1] && Radio.Latest(schedule, "b", expiry) == null, "Exact expiry");

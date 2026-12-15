@@ -73,7 +73,11 @@
      <Button Content="+30 s" Click="Forward"/>
      <Button Content="Go live" Click="Live"/>
     </StackPanel>
-    <TextBlock Margin="0,28,0,8" FontWeight="SemiBold" Text="Recent programmes"/>
+    <DockPanel Margin="0,22,0,8">
+     <TextBox x:Name="Search" DockPanel.Dock="Right" Width="156" Padding="5,3" TextChanged="FilterRecent"
+      ToolTip="Search recent programmes" AutomationProperties.Name="Search recent programmes"/>
+     <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="Recent programmes"/>
+    </DockPanel>
     <TextBlock x:Name="Hint" Foreground="#AAAAAF" Margin="0,0,0,8"/>
    </StackPanel>
    <ListBox x:Name="Recent" MouseDoubleClick="Replay" KeyDown="ReplayKey" AutomationProperties.Name="Recent programmes">

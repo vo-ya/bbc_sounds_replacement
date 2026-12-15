@@ -22,7 +22,7 @@ Click **Mini player** in the sidebar or click Relay’s icon in the Windows syst
 1. Select Radio 4 and press Play. Listen for at least a minute to check that it continues across live playlist updates.
 2. Pause for ten seconds, resume, then switch to 6 Music.
 3. Drag the timeline back about 30 minutes. Try both 30-second buttons, then Go live.
-4. Double-click a recent programme. Its beginning should play within a few seconds of the scheduled start.
+4. Search recent programmes by title or episode subtitle, then double-click a result. Its beginning should play within a few seconds of the scheduled start.
 5. Open the mini player, pin it and minimise Relay. Try switching stations, changing the volume, pausing and resuming. Check that the title and artwork change when you rewind into a previous programme.
 6. Follow a show, restart Relay and check **Following**. Try replaying a recent broadcast and removing the show.
 7. Close the main window and check that audio stops and the tray icon disappears.

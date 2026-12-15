@@ -131,13 +131,15 @@ static class Radio
         return shows;
     }
 
-    public static IEnumerable<Show> Recent(Show[] shows, DateTimeOffset now)
+    public static IEnumerable<Show> Recent(Show[] shows, DateTimeOffset now, string query = "")
     {
+        var term = query.Trim();
         var cutoff = now.AddHours(-6);
         for (int i = shows.Length - 1; i >= 0; i--)
         {
             if (shows[i].Start <= cutoff) yield break;
-            if (shows[i].Start <= now) yield return shows[i];
+            if (shows[i].Start <= now && shows[i].Title.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+                yield return shows[i];
         }
     }
 
