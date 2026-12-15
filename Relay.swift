@@ -3,9 +3,11 @@ import AVFoundation
 
 @main struct Relay: App {
     @StateObject var radio = Radio(automaticUpdates:true)
+    @StateObject var catalogue = Catalogue()
+    @StateObject var mini = MiniPlayerPanel()
     var body: some Scene {
         Window("Relay",id:"radio") {
-            Home(r:radio).preferredColorScheme(.dark)
+            Home(r:radio,catalogue:catalogue).preferredColorScheme(.dark)
                 .frame(minWidth:880,minHeight:620)
                 .onAppear {
                     if let url = Bundle.main.url(forResource:"Relay",withExtension:"icns"),
@@ -14,9 +16,10 @@ import AVFoundation
                     }
                     NSApp.activate(ignoringOtherApps:true)
                 }
+                .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in radio.checkpoint() }
         }.defaultSize(width:1080,height:760).windowStyle(.hiddenTitleBar)
         MenuBarExtra("Relay",systemImage:"waveform") {
-            RelayMenu(r:radio)
+            RelayMenu(r:radio,catalogue:catalogue,mini:mini)
         }.menuBarExtraStyle(.window)
     }
 }
@@ -24,11 +27,10 @@ import AVFoundation
 let orange = Color(red:1,green:0.38,blue:0.12)
 let ink = Color(white:0.065)
 func time(_ date: Date) -> String { date.formatted(date:.omitted,time:.shortened) }
-func elapsed(_ value: Double) -> String { String(format:"%d:%02d",Int(value)/60,Int(value)%60) }
 
 struct Home: View {
     @ObservedObject var r: Radio
-    @StateObject var catalogue = Catalogue()
+    @ObservedObject var catalogue: Catalogue
     @AppStorage("recordingNotice") var accepted = false
     var body: some View {
         VStack(spacing:0) {
@@ -146,7 +148,7 @@ struct Home: View {
             }
             ScrollView {
                 LazyVStack(spacing:0) {
-                    let rows = (r.upcoming ? r.future : r.recent).filter { r.query.isEmpty || $0.title.localizedCaseInsensitiveContains(r.query) }
+                    let rows = (r.upcoming ? r.future : r.recent).filter { $0.matches(r.query) }
                     if rows.isEmpty { Text(r.loading ? "Loading schedule…" : "No matching shows in this window. Live listening is still available.").padding() }
                     ForEach(rows) { show in
                         HStack(spacing:14) {
@@ -166,7 +168,7 @@ struct Home: View {
                             Spacer()
                             let queued = r.queue.contains { $0.id == show.id }
                             seriesMenu(show)
-                            let saved = r.files.contains(show.file)
+                            let saved = r.files.contains { $0.lastPathComponent == show.file.lastPathComponent }
                             Button(saved ? "Saved" : queued ? "In queue" : r.upcoming ? "Schedule" : "Save") {
                                 if accepted { r.jobs.append(show) } else { r.confirm = show }
                             }.disabled(queued || saved).padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.1),in:Capsule())
@@ -220,14 +222,18 @@ struct Home: View {
                 Text(r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
             }.frame(width:160,alignment:.leading)
             Button { r.seek(r.position-30) } label:{ Image(systemName:"gobackward.30").font(.title2) }
+                .accessibilityLabel("Back 30 seconds").disabled(r.length == 0)
             Button {
                 if r.player.currentItem == nil { r.play(r.station) } else { r.toggle() }
             } label:{ Image(systemName:r.wantsPlay ? "pause.circle.fill" : "play.circle.fill").font(.system(size:42)).foregroundStyle(orange) }
+                .accessibilityLabel(r.wantsPlay ? "Pause" : "Play")
             Button { r.seek(r.position+30) } label:{ Image(systemName:"goforward.30").font(.title2) }
+                .accessibilityLabel("Forward 30 seconds").disabled(r.length == 0)
             VStack(spacing:3) {
                 Slider(value:Binding(get:{ r.drag ?? r.position },set:{r.drag = $0}),in:0...max(1,r.length)) { editing in
                     if !editing,let value = r.drag { r.seek(value); r.drag = nil }
-                }.disabled(r.length == 0)
+                }.disabled(r.length == 0).accessibilityLabel("Playback position")
+                    .accessibilityValue(r.spokenPosition)
                 if r.length > 0 {
                     HStack {
                         Text(r.live ? time(r.clock.addingTimeInterval(-r.position)) : "0:00")
@@ -241,8 +247,8 @@ struct Home: View {
             if let station = r.playing {
                 Button("● LIVE") { r.returnToLive() }.foregroundStyle(orange).help("Return to live " + station.name)
             }
-            Image(systemName:"speaker.wave.2.fill")
-            Slider(value:Binding(get:{Double(r.player.volume)},set:{r.player.volume = Float($0)})).frame(width:84)
+            MuteButton(r:r)
+            Slider(value:$r.volume).frame(width:84).accessibilityLabel("Volume")
         }.padding(.horizontal,24).frame(height:83).background(Color(white:0.12))
     }
 }

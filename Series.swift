@@ -1,10 +1,13 @@
 import Foundation
 
 extension Show {
-    var seriesID: String {
+    var containerID: String? {
         let ancestors = programme.ancestors ?? []
         let parent = ancestors.first { $0.type == "brand" } ?? ancestors.first { $0.type == "series" }
-        return service_id + ":" + (parent?.id ?? "title:" + title.lowercased())
+        return parent?.id
+    }
+    var seriesID: String {
+        service_id + ":" + (containerID ?? "title:" + title.lowercased())
     }
     var episodeID: String { programme.id ?? pid }
 }
@@ -78,9 +81,9 @@ extension Radio {
         let services = Set(subscriptions.map(\.service))
         for station in Station.all where services.contains(station.id) {
             var listings = [Show]()
-            for day in [0,1,-1] {
+            for day in Show.scheduleDays(around:Date()) {
                 guard !Task.isCancelled else { return }
-                if let rows = try? await Show.schedule(station,day:Date().addingTimeInterval(Double(day)*86400)) {
+                if let rows = try? await Show.schedule(station,day:day) {
                     listings += rows
                 }
             }

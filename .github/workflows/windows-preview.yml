@@ -1,0 +1,85 @@
+name: Windows preview
+on:
+  push:
+    tags: ['windows-preview-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the release tag and verify its commit
+        shell: pwsh
+        run: |
+          $format = if ($env:GITHUB_SHA.Length -eq 64) { "sha256" } else { "sha1" }
+          git init --object-format=$format
+          if ($LASTEXITCODE) { throw 'Could not initialise release checkout' }
+          git fetch --depth=1 --no-tags "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git" "$env:GITHUB_REF"
+          if ($LASTEXITCODE) { throw 'Could not fetch release tag' }
+          if ((git rev-parse 'FETCH_HEAD^{commit}') -ne $env:GITHUB_SHA) { throw 'Release tag changed' }
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project Windows/Checks
+      - run: dotnet publish Windows -c Release -o Relay-win-x64
+      - name: Check startup and package the app
+        shell: pwsh
+        run: |
+          $app = Start-Process .\Relay-win-x64\Relay.exe -PassThru
+          try {
+            for ($i = 0; $i -lt 30; $i++) {
+              Start-Sleep 1
+              $app.Refresh()
+              if ($app.HasExited) { throw 'Relay closed during startup' }
+              if ($app.MainWindowTitle -like 'Relay*Windows preview*' -and $app.Responding) { break }
+            }
+            if ($i -eq 30) { throw "Window did not open. Title was $($app.MainWindowTitle)" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
+          Copy-Item Windows/README.md Relay-win-x64/ReadMe.txt
+          Copy-Item Windows/LGPL-2.1.txt Relay-win-x64/
+          $packages = (Get-Content Windows/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable).packageFolders.Keys | Select-Object -First 1
+          $runtime = Get-ChildItem "$packages/microsoft.netcore.app.runtime.win-x64/10.*" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          Copy-Item "$runtime/LICENSE.TXT","$runtime/THIRD-PARTY-NOTICES.TXT" Relay-win-x64/
+          Copy-Item "$packages/microsoft.windowsdesktop.app.runtime.win-x64/$($runtime.Name)/LICENSE" Relay-win-x64/WindowsDesktop-LICENSE.txt
+          $folder = (Resolve-Path Relay-win-x64).Path
+          $zip = Join-Path $PWD 'Relay-Windows-preview-x64.zip'
+          $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+          try {
+            foreach ($file in Get-ChildItem $folder -File -Recurse) {
+              if ($file.Extension -in '.pdb', '.lib') { continue }
+              $name = [IO.Path]::GetRelativePath($PWD.Path, $file.FullName).Replace('\', '/')
+              [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name)
+            }
+          } finally { $archive.Dispose() }
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            foreach ($name in 'Relay.exe', 'Relay.dll', 'Stations.txt', 'coreclr.dll', 'libvlc/win-x64/libvlc.dll') {
+              if (!$archive.GetEntry("Relay-win-x64/$name").Length) { throw "Missing $name in preview ZIP" }
+            }
+          } finally { $archive.Dispose() }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: Relay-Windows-preview-x64.zip
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview
+      - name: Publish tagged preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Relay-Windows-preview-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay for Windows x64 · $GITHUB_REF_NAME" --notes "Download Relay-Windows-preview-x64.zip, extract the entire folder and open Relay.exe. Click Mini player or the system tray icon for a pinnable player with programme artwork, an animated waveform, station switching, volume and rewind controls. Use the heart to follow shows on this PC and replay broadcasts from the last six hours. This preview is unsigned. The source archives are for developers. Please report any issues with your Windows version and station."

@@ -2,6 +2,13 @@ import Combine
 import SwiftUI
 import AVFoundation
 
+func elapsed(_ value:Double) -> String {
+    guard value.isFinite, value >= 0, value < Double(Int.max) else { return "–:––" }
+    let seconds = Int(value)
+    if seconds >= 3600 { return String(format:"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60) }
+    return String(format:"%d:%02d",seconds/60,seconds%60)
+}
+
 struct Station: Identifiable, Hashable {
     let id, pool, badge, hex, name: String
     var url: URL {
@@ -35,13 +42,38 @@ struct Show: Codable, Identifiable {
     }
     var id: String { service_id + pid }
     var title: String { programme.titles.primary }
+    func matches(_ query:String) -> Bool {
+        let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return term.isEmpty || title.localizedStandardContains(term)
+            || programme.titles.secondary?.localizedStandardContains(term) == true
+    }
     var image: URL? {
         programme.images?.first.flatMap { URL(string:$0.url.replacingOccurrences(of:"{recipe}",with:"640x360")) }
     }
     var station: Station { Station.all.first { $0.id == service_id }! }
+    static func recordingName(title:String, pid:String) -> String {
+        let unsafe = CharacterSet.controlCharacters.union(CharacterSet(charactersIn:"/:"))
+        func clean(_ value:String) -> String {
+            value.components(separatedBy:unsafe).joined(separator:"-")
+        }
+        let identifier = String(clean(pid).unicodeScalars.prefix(40))
+        let suffix = " - " + identifier + ".m4a"
+        var name = title.hasPrefix(".") ? "Relay " : ""
+        for character in clean(title).prefix(70) {
+            guard name.utf8.count + character.utf8.count + suffix.utf8.count <= 255 else { break }
+            name.append(character)
+        }
+        if name.isEmpty { name = "Relay" }
+        return name + suffix
+    }
     var file: URL {
-        let name = title.replacingOccurrences(of:"/",with:"-").replacingOccurrences(of:":",with:"-")
-        return Radio.folder.appendingPathComponent("\(name.prefix(70)) - \(pid).m4a")
+        Radio.folder.appendingPathComponent(Self.recordingName(title:title,pid:pid))
+    }
+    static func scheduleDays(around date:Date) -> [Date] {
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(identifier:"Europe/London")!
+        let today = calendar.startOfDay(for:date)
+        return [0,-1,1].compactMap { calendar.date(byAdding:.day,value:$0,to:today) }
     }
     static func schedule(_ station:Station, day:Date) async throws -> [Show] {
         let format = DateFormatter()
@@ -49,11 +81,24 @@ struct Show: Codable, Identifiable {
         format.timeZone = TimeZone(identifier:"Europe/London")
         format.dateFormat = "yyyy-MM-dd"
         let url = URL(string:"https://rms.api.bbc.co.uk/v2/broadcasts?service=\(station.id)&date=\(format.string(from:day))&limit=100")!
-        let (data,_) = try await URLSession.shared.data(from:url)
-        struct Result: Decodable { let data: [Show] }
+        let (data,response) = try await URLSession.shared.data(from:url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try decodeSchedule(data,station:station)
+    }
+    static func decodeSchedule(_ data:Data, station:Station) throws -> [Show] {
+        struct Row: Decodable {
+            let show: Show?
+            init(from decoder:Decoder) { show = try? Show(from:decoder) }
+        }
+        struct Result: Decodable { let data: [Row] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(Result.self,from:data).data.filter { $0.service_id == station.id }
+        let rows = try decoder.decode(Result.self,from:data).data
+        let listings = rows.compactMap(\.show).filter {
+            $0.service_id == station.id && $0.end > $0.start && !$0.title.isEmpty
+        }
+        guard !listings.isEmpty else { throw URLError(.cannotDecodeContentData) }
+        return listings
     }
 }
 
@@ -70,14 +115,24 @@ struct Show: Codable, Identifiable {
     @Published var resolving: String?
     private var streamRequest: Task<Void,Never>?
     var live: Bool { local == nil && episode == nil }
-    func listen(_ item:Listing) {
+    private(set) var episodeContainer: String?
+    private func cancelStreamRequest() {
         streamRequest?.cancel()
+        streamRequest = nil
+        resolving = nil
+    }
+    func listen(_ item:Listing, container:String? = nil) {
+        let cancelOnly = resolving == item.id
+        cancelStreamRequest()
+        if cancelOnly { return }
         resolving = item.id
         streamRequest = Task {
             do {
+                try Task.checkCancellation()
                 let url = try await BBC.stream(item)
                 try Task.checkCancellation()
                 play(remote:(item,url))
+                episodeContainer = container ?? item.container?.id
             } catch {
                 if !Task.isCancelled {
                     resolving = nil
@@ -94,13 +149,26 @@ struct Show: Codable, Identifiable {
     @Published var local: URL?
     @Published var files = [URL]()
     @Published var jobs = [Show]() {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(jobs),forKey:"queue") }
+        didSet { preferences.set(try? JSONEncoder().encode(jobs),forKey:"queue") }
     }
     @Published var subscriptions = [Subscription]() {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions") }
+        didSet { preferences.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions") }
     }
     @Published var active = Set<String>()
     let player = AVPlayer()
+    private let preferences: UserDefaults
+    @Published private(set) var muted = false
+    @Published var volume: Double = 1 {
+        didSet {
+            player.volume = Float(volume)
+            preferences.set(volume,forKey:"relayVolume")
+            if muted && volume > 0 { toggleMute() }
+        }
+    }
+    func toggleMute() {
+        muted.toggle()
+        player.isMuted = muted
+    }
     var pending: Date?
     @Published var wantsPlay = false
     private var playbackTimer: AnyCancellable?
@@ -135,8 +203,22 @@ struct Show: Codable, Identifiable {
         guard let range, player.currentTime().seconds.isFinite else { return 0 }
         return min(length,max(0,player.currentTime().seconds - range.start.seconds))
     }
+    var spokenPosition: String {
+        guard length > 0 else { return "Unavailable" }
+        let value = drag ?? position
+        if live {
+            let delay = length - value
+            return delay < 30 ? "Live" : elapsed(delay) + " behind live"
+        }
+        return elapsed(value) + " of " + elapsed(length)
+    }
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
-    init(automaticUpdates:Bool = false) {
+    init(automaticUpdates:Bool = false, preferences:UserDefaults = .standard) {
+        self.preferences = preferences
+        if let saved = preferences.object(forKey:"relayVolume") as? Double {
+            volume = min(1,max(0,saved))
+            player.volume = Float(volume)
+        }
         // Playback continues when the main window is closed.
         if automaticUpdates {
             playbackTimer = Timer.publish(every:0.5,on:.main,in:.common).autoconnect()
@@ -144,35 +226,75 @@ struct Show: Codable, Identifiable {
         }
         try? FileManager.default.createDirectory(at:Self.folder,withIntermediateDirectories:true)
         refresh()
-        if let data = UserDefaults.standard.data(forKey:"subscriptions"),
-           let stored = try? JSONDecoder().decode([Subscription].self,from:data) {
-            subscriptions = stored.filter { item in Station.all.contains { $0.id == item.service } }
+        let valid = Set(Station.all.map(\.id))
+        var queued = Set<String>()
+        jobs = restored(Show.self,key:"queue").filter {
+            valid.contains($0.service_id) && $0.end > $0.start && queued.insert($0.id).inserted
         }
-        if let data = UserDefaults.standard.data(forKey:"queue"),
-           let stored = try? JSONDecoder().decode([Show].self,from:data) {
-            jobs = stored.filter { show in Station.all.contains { $0.id == show.service_id } }
+        var seen = Set<String>()
+        subscriptions = restored(Subscription.self,key:"subscriptions").compactMap { stored in
+            guard valid.contains(stored.service), seen.insert(stored.id).inserted else { return nil }
+            var item = stored
+            item.pending = stored.pending.filter {
+                $0.service_id == stored.service && $0.seriesID == stored.id && $0.end > $0.start
+                    && queued.insert($0.id).inserted
+            }
+            return item
+        }
+    }
+
+    private func restored<T:Decodable>(_ type:T.Type,key:String) -> [T] {
+        guard let data = preferences.data(forKey:key),
+              let rows = try? JSONSerialization.jsonObject(with:data) as? [Any] else { return [] }
+        return rows.compactMap { row in
+            guard let object = row as? [String:Any],
+                  let bytes = try? JSONSerialization.data(withJSONObject:object) else { return nil }
+            return try? JSONDecoder().decode(type,from:bytes)
         }
     }
     func refresh() {
         files = ((try? FileManager.default.contentsOfDirectory(at:Self.folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles)) ?? [])
             .filter { $0.pathExtension == "m4a" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
-    func load() async {
+    func load(fetch:(Station,Date) async throws -> [Show] = Show.schedule) async {
         let requested = station
         loading = true
-        var result = [String:Show]()
-        for offset in [0,-86400,86400] {
-            let list = try? await Show.schedule(requested,day:Date().addingTimeInterval(Double(offset)))
+        let days = Show.scheduleDays(around:Date())
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(identifier:"Europe/London")!
+        var cached = Dictionary(grouping:shows.filter { $0.service_id == requested.id }) {
+            calendar.startOfDay(for:$0.start)
+        }
+        for day in days {
+            let list = try? await fetch(requested,day)
             guard requested == station, !Task.isCancelled else { return }
-            for show in list ?? [] { result[show.id] = show }
-            shows = result.values.sorted { $0.start < $1.start }
+            if let list { cached[day] = list }
+            let rows = days.flatMap { cached[$0] ?? [] }
+            shows = Dictionary(rows.map { ($0.id,$0) },uniquingKeysWith:{ first,_ in first })
+                .values.sorted { $0.start < $1.start }
         }
         loading = false
     }
+    private var resumeAt: Double?
+    private var lastCheckpoint = Date.distantPast
+    private var resumeKey: String? {
+        if let episode { return "episode:" + episode.id }
+        return local.map { "file:" + $0.lastPathComponent }
+    }
+    func checkpoint() {
+        guard let key = resumeKey, resumeAt == nil, length > 0, player.currentItem?.status == .readyToPlay else { return }
+        var saved = preferences.dictionary(forKey:"playbackProgress") as? [String:Double] ?? [:]
+        let point = position
+        saved[key] = point >= 3 && point < length - 2 ? point : nil
+        preferences.set(saved,forKey:"playbackProgress")
+        lastCheckpoint = Date()
+    }
+
     func play(_ station:Station? = nil, from date:Date? = nil, file:URL? = nil, remote:(Listing,URL)? = nil) {
         guard let url = remote?.1 ?? file ?? station?.url else { return }
-        streamRequest?.cancel()
-        resolving = nil
+        checkpoint()
+        cancelStreamRequest()
+        episodeContainer = remote?.0.container?.id
         episode = remote?.0
         drag = nil
         local = file
@@ -181,34 +303,69 @@ struct Show: Codable, Identifiable {
         pending = date
         wantsPlay = true
         player.replaceCurrentItem(with:AVPlayerItem(url:url))
-        if date == nil { player.play() }
+        resumeAt = resumeKey.flatMap { preferences.dictionary(forKey:"playbackProgress")?[$0] as? Double }
+        lastCheckpoint = Date()
+        if date == nil && resumeAt == nil { player.play() }
     }
     func seek(_ seconds:Double) {
         guard let range else { return }
+        resumeAt = nil
         player.seek(to:CMTime(seconds:range.start.seconds + min(length,max(0,seconds)),preferredTimescale:600))
     }
     func toggle() {
-        if wantsPlay { player.pause() }
+        cancelStreamRequest()
+        if wantsPlay { player.pause(); checkpoint() }
         else {
             if !live && position >= length-0.3 { seek(0) }
             player.play()
         }
         wantsPlay.toggle()
     }
-    func tick() {
-        now = Date()
+    @Published private(set) var sleepDeadline: Date?
+    func setSleepTimer(minutes:Int?) {
+        sleepDeadline = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
+    }
+
+    func tick(at instant:Date = Date()) {
+        now = instant
+        if let deadline = sleepDeadline, instant >= deadline {
+            sleepDeadline = nil
+            cancelStreamRequest()
+            player.pause()
+            checkpoint()
+            wantsPlay = false
+        }
         if let item = player.currentItem {
             if item.status == .failed {
                 message = item.error?.localizedDescription ?? "Stream unavailable. Try the BBC directory."
                 player.replaceCurrentItem(with:nil)
+                playing = nil
+                playbackShows = []
+                local = nil
+                episode = nil
+                episodeContainer = nil
+                drag = nil
                 pending = nil
                 wantsPlay = false
+            } else if let saved = resumeAt, item.status == .readyToPlay {
+                if length > 0 {
+                    resumeAt = nil
+                    if saved < length - 2 { seek(saved) }
+                    if wantsPlay { player.play() }
+                } else {
+                    // Some streams publish a seekable range only after playback begins.
+                    if wantsPlay && player.timeControlStatus == .paused { player.play() }
+                    if player.currentTime().seconds > 3 { resumeAt = nil }
+                }
             } else if let date = pending, item.status == .readyToPlay && length > 0 {
                 pending = nil
                 seek(position + date.timeIntervalSince(clock))
                 if wantsPlay { player.play() }
             } else if !live && player.rate == 0 && length > 0 && position >= length-0.3 {
+                if wantsPlay { checkpoint() }
                 wantsPlay = false
+            } else if wantsPlay && !live && instant.timeIntervalSince(lastCheckpoint) >= 15 {
+                checkpoint()
             }
         }
         for job in queue where job.start <= now && !active.contains(job.id) {

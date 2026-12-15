@@ -1,19 +1,41 @@
 <div align="center">
   <img src="Assets/Relay.png" width="104" alt="Relay icon">
   <h1>Relay</h1>
-  <p>A native macOS player for BBC radio outside the UK.</p>
-  <p><a href="#build-and-run">Build and run</a> · <a href="#on-demand">On demand</a> · <a href="#recordings">Recordings</a> · <a href="#development">Development</a></p>
+  <p>Listen to BBC radio outside the UK on macOS or try the Windows preview.</p>
+  <p><a href="#windows-preview">Windows setup</a> · <a href="#macos-setup">macOS setup</a> · <a href="#features">Features</a> · <a href="#development">Development</a></p>
 </div>
 
-Listen live on 13 BBC stations, rewind a broadcast by up to six hours, or catch up on individual episodes. Relay uses the BBC’s worldwide streams and public programme listings. It needs no BBC account, VPN or local server.
+Relay uses the BBC’s worldwide streams and public programme listings. You need an internet connection. No BBC account, VPN or local server is required.
 
-![Relay playing BBC 6 Music from 13 minutes behind live, with the schedule and rewind timeline visible](docs/screenshots/live.png)
+## Windows preview
 
-## Build and run
+**[Download Relay for Windows Preview 2.2 (x64 ZIP, 122 MB)](https://github.com/vo-ya/bbc_sounds_replacement/releases/download/windows-preview-2.2/Relay-Windows-preview-x64.zip)** · [Release notes](https://github.com/vo-ya/bbc_sounds_replacement/releases/tag/windows-preview-2.2)
 
-You’ll need macOS 14 or later and the Apple Command Line Tools. If the tools are missing, run `xcode-select --install` first.
+For 64-bit Intel or AMD Windows PCs. The ZIP includes VLC and the .NET runtime. GitHub’s **Code → Download ZIP** contains the source code.
 
-From the repository directory, run
+1. In File Explorer, right-click **Relay-Windows-preview-x64.zip** and choose **Extract All**.
+2. Open the extracted **Relay-win-x64** folder and double-click **Relay.exe**. Keep the whole folder together.
+3. Select a station and press **Play**. Double-click a recent programme to hear it from the start, or drag the timeline back. Choose **Go live** to return to the current broadcast.
+
+This preview is unsigned. If Windows blocks it, leave your security settings in place and report the message.
+
+### Windows mini player
+
+Click **Mini player** in the sidebar or click Relay’s icon in the system tray near the clock. **Minimise the main window to keep listening.** Closing it exits Relay.
+
+- Click the pin to keep the player above other windows. Drag the artwork to move it.
+- Click the station name to switch stations. Use the timeline or 30-second buttons to rewind or skip ahead. The artwork and title follow what you’re hearing.
+- Click the heart to follow a show when Relay can identify the series. Open **Following** in either window to replay the latest broadcast that started within the last six hours. Relay saves your list on this PC.
+
+See the [Windows guide](Windows/README.md) for playback controls, testing and build instructions.
+
+## macOS setup
+
+You’ll need macOS 14 or later. If you don’t have Apple’s Command Line Tools, open Terminal, run `xcode-select --install` and wait for installation to finish.
+
+1. [Download the source ZIP](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/codex/windows-preview.zip) and double-click it in Finder to extract it.
+2. Open Terminal, type `cd` followed by a space, drag the extracted folder containing `build.sh` into Terminal and press Return.
+3. Run these commands to build and open Relay.
 
 ```sh
 bash build.sh
@@ -24,7 +46,24 @@ The build creates a locally signed `Relay.app` for your Mac’s architecture. Yo
 
 Click the waveform in the macOS menu bar to open the [mini player](#menu-bar-mini-player).
 
-## Live radio
+## Features
+
+| Feature | macOS | Windows Preview 2.2 |
+| --- | --- | --- |
+| 13 live stations, pause and resume | Yes | Yes |
+| Rewind up to six hours and replay recent programmes | Yes | Yes |
+| Programme times in your local time zone | Yes | Yes |
+| Mini player | Menu bar | System tray |
+| Following | Latest on-demand episodes | Latest broadcast within the rewind window |
+| Upcoming schedule | Yes | No |
+| On-demand search and favourite stations | Yes | No |
+| One-off and series recordings | With FFmpeg | No |
+
+The BBC controls programme availability and the length of the rewind window. The screenshots and controls below show the Mac app.
+
+## Live radio on macOS
+
+![Relay playing BBC 6 Music from 13 minutes behind live, with the schedule and rewind timeline visible](docs/screenshots/live.png)
 
 Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station.
 
@@ -38,11 +77,19 @@ Click the waveform in the macOS menu bar to control Relay even when the main win
 
 ![Relay mini player paused on BBC Radio 4 with the timeline, Go Live button, playback controls and volume slider](docs/screenshots/mini-player.png)
 
-Pause or resume live radio, on-demand episodes and recordings. Drag the timeline to seek, skip 30 seconds in either direction or adjust the volume. For live radio, **Go Live** takes you back to the current broadcast.
+Click the station or source name to switch to another live station. The waveform animates during playback, and the background picks up colours from the artwork.
+
+- Click the speaker to mute or unmute Relay. Both players share a volume setting that persists across launches.
+- Choose **Sleep** to pause after 15, 30 or 60 minutes. Click the displayed stop time to change or cancel the timer. Scheduled recordings continue.
+- Click the pin to keep a movable player above other windows. Click it again to unpin.
+- Click the heart to follow or unfollow a show in **On demand → Following**. The heart appears when Relay can identify the series.
+- Pause or resume, drag the timeline, skip 30 seconds or adjust the volume. Once you’re at least 30 seconds behind live radio, the timeline shows the delay. **Go Live** returns to the current broadcast.
 
 Choose **Show Relay** to reopen the main window or **Quit Relay** to exit the app.
 
 ## On demand
+
+Relay remembers your place in episodes and local recordings on this Mac. It saves progress on pause, when switching items and during playback. Items within two seconds of the end restart from the beginning.
 
 Open **On demand → Choose stations**, star the stations you want and click **Done → Fetch**. Relay remembers your choices. It fetches listings only when requested and starts streaming audio when you press play.
 
@@ -78,10 +125,11 @@ Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a succe
 
 ## Development
 
-The checks below use the internet. The playback tests run muted.
+For Windows, see [build instructions and tests](Windows/README.md#development). Start with the offline checks. The other Mac checks use the internet. The playback tests run muted.
 
 | Command | What it checks |
 | --- | --- |
+| `bash Tests/test.sh --offline` | Local audio, sleep timer, resume, queue recovery, schedule parsing, favourites and pagination without BBC requests or FFmpeg |
 | `bash Tests/test.sh` | Series rules, live rewind, playback and two short temporary recordings |
 | `bash Tests/demand.sh` | Favourite selection, refresh, search, pagination, playback and seeking |
 | `SSL_CERT_FILE=/etc/ssl/cert.pem python3 check.py` | Live playlists, media segments and schedules |

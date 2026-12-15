@@ -8,6 +8,8 @@ struct Listing: Decodable, Identifiable {
     struct Summary: Decodable { let short: String? }
     let id: String
     let titles: Titles
+    struct Container: Decodable { let id: String? }
+    var container: Container? = nil
     let image_url: String?
     let network: Network?
     let duration, release, availability: Label?
@@ -107,22 +109,34 @@ enum BBC {
         defaults.set(try? JSONEncoder().encode(followed),forKey:"followedShows")
     }
 
-    func refreshShows(loader:@Sendable (String) async throws -> BBC.Page = {
+    func refreshShows(loader:@escaping @Sendable (String) async throws -> BBC.Page = {
         try await BBC.episodes($0,offset:0)
     }) async {
         let key = UUID()
         refreshID = key
         refreshing = true
         defer { if refreshID == key { refreshing = false } }
-        for show in followed {
-            let page = try? await loader(show.id)
-            guard !Task.isCancelled, key == refreshID else { return }
-            guard followed.contains(where:{ $0.id == show.id }) else { continue }
-            if let page {
-                latest[show.id] = page.data.first
-                followingErrors.remove(show.id)
-            } else {
-                followingErrors.insert(show.id)
+        var pending = followed.map(\.id).makeIterator()
+        await withTaskGroup(of:(String,BBC.Page?).self) { group in
+            func enqueue() {
+                if let id = pending.next() {
+                    group.addTask { (id,try? await loader(id)) }
+                }
+            }
+            for _ in 0..<4 { enqueue() }
+            for await (id,page) in group {
+                guard !Task.isCancelled, key == refreshID else {
+                    group.cancelAll()
+                    break
+                }
+                enqueue()
+                guard followed.contains(where:{ $0.id == id }) else { continue }
+                if let page {
+                    latest[id] = page.data.first
+                    followingErrors.remove(id)
+                } else {
+                    followingErrors.insert(id)
+                }
             }
         }
     }
@@ -133,9 +147,22 @@ enum BBC {
     @Published var series = [Listing]()
     @Published var episodes = [Listing]()
     @Published var total = 0
+    private(set) var nextOffset = 0
+    @Published private(set) var canLoadMore = false
+
+    func apply(_ page:BBC.Page, more:Bool) {
+        if !more { episodes = []; nextOffset = 0 }
+        var ids = Set(episodes.map(\.id))
+        let additions = page.data.filter { ids.insert($0.id).inserted }
+        nextOffset += page.data.count
+        episodes += additions
+        total = page.total
+        canLoadMore = !page.data.isEmpty && nextOffset < page.total
+    }
     @Published var busy = false
     @Published var error: String?
-    private var request: Task<Void,Never>?
+    private(set) var request: Task<Void,Never>?
+    private(set) var retryMore = false
     private var searchTerm = ""
     var canReturn: Bool { selection != nil && !searchTerm.isEmpty }
 
@@ -219,30 +246,36 @@ enum BBC {
     func open(_ show:(String,String)?) {
         section = .results
         selection = show
+        series = []
+        episodes = []
+        total = 0
+        nextOffset = 0
+        canLoadMore = false
         if let key = show?.0, key.hasPrefix("network:"), let page = feeds[String(key.dropFirst(8))] {
             request?.cancel()
             error = nil
             busy = false
             series = []
-            episodes = page.data
-            total = page.total
+            apply(page,more:false)
             return
         }
         load()
     }
-    func load(more:Bool = false) {
+    func load(more:Bool = false,
+              loader:@escaping (String,Int) async throws -> BBC.Page = BBC.episodes) {
         request?.cancel()
         busy = true
         error = nil
-        if !more { series = []; episodes = []; total = 0 }
+        retryMore = more
+        let offset = more ? nextOffset : 0
         request = Task {
             defer { if !Task.isCancelled { busy = false } }
             do {
+                try Task.checkCancellation()
                 if let show = selection {
-                    let page = try await BBC.episodes(show.0,offset:episodes.count)
+                    let page = try await loader(show.0,offset)
                     try Task.checkCancellation()
-                    total = page.data.isEmpty ? episodes.count : page.total
-                    episodes += page.data
+                    apply(page,more:more)
                 } else {
                     let hits = try await BBC.search(searchTerm)
                     try Task.checkCancellation()

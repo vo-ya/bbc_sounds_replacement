@@ -1,17 +1,144 @@
 import Foundation
+import AVFoundation
 
 @main struct SeriesTests {
-    static func main() throws {
+    @MainActor static func main() async throws {
+        let playlist = ["#EXTINF:4,", "#EXTINF:8,", "#EXTINF:6,"]
+        let middle = try Recorder.startPoint(playlist,offset:10)
+        precondition(middle.index == -2 && middle.skip == 6)
+        let boundary = try Recorder.startPoint(playlist,offset:12)
+        precondition(boundary.index == -1 && boundary.skip == 0)
+        precondition((try? Recorder.startPoint(["#EXTINF:nan,"],offset:0)) == nil)
+        let iso = ISO8601DateFormatter()
+        for (stamp,hours) in [("2026-03-29T22:30:00Z",23),("2026-10-25T23:30:00Z",25)] {
+            let days = Show.scheduleDays(around:iso.date(from:stamp)!)
+            precondition(days.count == 3 && days[1] < days[0])
+            precondition(days[2].timeIntervalSince(days[0]) == Double(hours * 3600))
+        }
         let now = Date()
         func airing(_ pid:String,_ episode:String,_ seconds:Double,_ station:String = "bbc_radio_fourfm") -> Show {
             Show(pid:pid,service_id:station,start:now.addingTimeInterval(seconds),end:now.addingTimeInterval(seconds+600),
                  programme:.init(id:episode,ancestors:[.init(type:"brand",id:"abc")],
-                                 titles:.init(primary:pid,secondary:nil),images:nil,synopses:nil))
+                                 titles:.init(primary:pid,secondary:"Café debate"),images:nil,synopses:nil))
         }
         let first = airing("1","a",60)
+        precondition(first.containerID == "abc" && first.seriesID == "bbc_radio_fourfm:abc")
+        precondition(first.matches("  CAFE ") && first.matches("1") && first.matches("   "))
+        precondition(!first.matches("weather"))
         let second = airing("2","b",90)
         let rows = [airing("0","past",-30),first,second,airing("3","a",120),airing("4","c",90,"bbc_6music")]
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let json = String(decoding:try encoder.encode(first),as:UTF8.self)
+        let mixed = Data(#"{"data":[null,{},\#(json)]}"#.utf8)
+        let decoded = try Show.decodeSchedule(mixed,station:Station.all[0])
+        precondition(decoded.map(\.id) == [first.id])
+        precondition((try? Show.decodeSchedule(mixed,station:Station.all[1])) == nil)
+        let suite = "RelayTests." + UUID().uuidString
+        let prefs = UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        let radio = Radio(preferences:prefs)
+        radio.volume = 0.25
+        radio.toggleMute()
+        precondition(radio.player.isMuted && radio.player.volume == 0.25)
+        radio.toggleMute()
+        precondition(!radio.player.isMuted && radio.player.volume == 0.25)
+        precondition(Radio(preferences:prefs).player.volume == 0.25)
+        let item = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"News"}}"#.utf8))
+        radio.listen(item)
+        precondition(radio.resolving == item.id)
+        radio.listen(item)
+        precondition(radio.resolving == nil)
+        radio.wantsPlay = true
+        radio.listen(item)
+        radio.toggle()
+        await Task.yield()
+        precondition(!radio.wantsPlay && radio.resolving == nil && radio.message == nil)
+        let days = Show.scheduleDays(around:now)
+        let audioURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        defer { try? FileManager.default.removeItem(at:audioURL) }
+        let format = AVAudioFormat(standardFormatWithSampleRate:8000,channels:1)!
+        let buffer = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:80000)!
+        buffer.frameLength = buffer.frameCapacity
+        try AVAudioFile(forWriting:audioURL,settings:format.settings).write(from:buffer)
+        radio.player.isMuted = true
+        radio.play(file:audioURL)
+        for _ in 0..<100 where radio.player.timeControlStatus != .playing {
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        precondition(radio.player.rate > 0)
+        radio.setSleepTimer(minutes:15)
+        radio.setSleepTimer(minutes:nil)
+        radio.tick(at:now.addingTimeInterval(1000))
+        precondition(radio.player.rate > 0)
+        radio.setSleepTimer(minutes:30)
+        radio.tick(at:radio.sleepDeadline!)
+        precondition(!radio.wantsPlay && radio.player.rate == 0 && radio.sleepDeadline == nil)
+        radio.toggle()
+        radio.tick(at:now.addingTimeInterval(2000))
+        precondition(radio.wantsPlay)
+        precondition(elapsed(3599) == "59:59" && elapsed(3661) == "1:01:01")
+        precondition(elapsed(.infinity) == "–:––")
+        radio.drag = 5
+        precondition(radio.spokenPosition == "0:05 of 0:10")
+        radio.drag = nil
+        radio.seek(5)
+        try await Task.sleep(for:.milliseconds(250))
+        radio.toggle()
+        let resumed = Radio(preferences:prefs)
+        resumed.player.isMuted = true
+        resumed.play(file:audioURL)
+        for _ in 0..<60 where resumed.position < 4.8 {
+            try await Task.sleep(for:.milliseconds(50))
+            resumed.tick()
+        }
+        precondition(resumed.position >= 4.8 && resumed.position < 6)
+        resumed.seek(9)
+        try await Task.sleep(for:.milliseconds(250))
+        resumed.toggle()
+        precondition(prefs.dictionary(forKey:"playbackProgress")?.isEmpty == true)
+        let episodeRadio = Radio(preferences:prefs)
+        episodeRadio.player.isMuted = true
+        episodeRadio.play(remote:(item,audioURL))
+        for _ in 0..<60 where episodeRadio.length == 0 {
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        episodeRadio.seek(5)
+        try await Task.sleep(for:.milliseconds(250))
+        episodeRadio.toggle()
+        precondition(prefs.dictionary(forKey:"playbackProgress")?["episode:" + item.id] != nil)
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
+        radio.player.isMuted = true
+        radio.play(file:missing)
+        radio.drag = 15
+        for _ in 0..<100 where radio.player.currentItem?.status != .failed {
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        precondition(radio.player.currentItem?.status == .failed)
+        radio.tick()
+        precondition(radio.player.currentItem == nil && radio.local == nil && radio.drag == nil)
+        precondition(!radio.wantsPlay && radio.message != nil)
+        let cached = airing("cached","a",days[0].timeIntervalSince(now) + 3600)
+        let fresh = airing("fresh","b",days[2].timeIntervalSince(now) + 3600)
+        radio.shows = [cached,rows[4]]
+        await radio.load { _,day in
+            if day == days[0] { throw URLError(.timedOut) }
+            return day == days[2] ? [fresh] : []
+        }
+        precondition(radio.shows.map(\.pid) == ["cached","fresh"] && !radio.loading)
+        await radio.load { _,_ in throw URLError(.notConnectedToInternet) }
+        precondition(radio.shows.count == 2)
         var sub = Subscription(id:first.seriesID,title:first.title,service:first.service_id,since:now,limit:7)
+        radio.jobs = [first,first,airing("bad","a",30,"unknown")]
+        let stored = String(decoding:prefs.data(forKey:"queue")!,as:UTF8.self)
+        prefs.set(Data(("[null,{}," + stored.dropFirst()).utf8),forKey:"queue")
+        sub.pending = [first,second,rows[4]]
+        radio.subscriptions = [sub,sub]
+        let recovered = Radio(preferences:prefs)
+        precondition(recovered.jobs.map(\.id) == [first.id])
+        precondition(recovered.queue.map(\.id) == [first.id,second.id])
+        precondition(recovered.subscriptions.count == 1)
+        sub.pending = []
         sub.update(rows,manual:[second],active:[],now:now)
         precondition(sub.pending.map(\.pid) == ["1"])
         sub = try JSONDecoder().decode(Subscription.self,from:JSONEncoder().encode(sub))
@@ -22,6 +149,15 @@ import Foundation
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:folder) }
+        precondition(Show.recordingName(title:"News",pid:"abc") == "News - abc.m4a")
+        for title in [".Hidden","A/B:C",String(repeating:"🎶",count:70)] {
+            let filename = Show.recordingName(title:title,pid:"broadcast")
+            precondition(!filename.hasPrefix(".") && !filename.contains("/") && filename.utf8.count <= 255)
+            let testFile = folder.appendingPathComponent(filename)
+            try Data().write(to:testFile)
+            let visible = try FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles)
+            precondition(visible.contains { $0.lastPathComponent == filename })
+        }
         for i in 0..<32 {
             let url = folder.appendingPathComponent(String(i))
             try Data().write(to:url)

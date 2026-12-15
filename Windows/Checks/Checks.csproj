@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Radio.cs" />
+    <Compile Include="../AudioInput.cs" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <Content Include="../../Stations.txt" Link="Stations.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

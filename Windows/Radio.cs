@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+record Station(string Id, string Pool, string Name, string Color)
+{
+    public static Station[] Load() =>
+        File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Stations.txt"))
+            .Select(line => line.Split(' ', 5))
+            .Select(f => new Station(f[0], f[1], f[4], "#" + f[3])).ToArray();
+
+    public Uri Playlist => new($"https://as-hls-ww-live.akamaized.net/pool_{Pool}/live/ww/{Id}/{Id}.isml/{Id}-audio=320000.m3u8");
+}
+
+record FollowedShow(string StationId, string SeriesId, string Name);
+
+record Show(DateTimeOffset Start, DateTimeOffset End, string Title, string Name, string? SeriesId, Uri? Image)
+{
+    public string Label => $"{Start.LocalDateTime:ddd HH:mm}    {Title}";
+}
+
+// A background guide refresh must not supersede the listener's playback choice.
+sealed class ReplayLookup
+{
+    CancellationTokenSource? pending;
+    public CancellationToken Begin()
+    {
+        Cancel();
+        pending = new();
+        return pending.Token;
+    }
+    public void Cancel()
+    {
+        pending?.Cancel();
+        pending?.Dispose();
+        pending = null;
+    }
+}
+
+sealed class FollowingLibrary(string path)
+{
+    bool unreadable, needsBackup;
+
+    public List<FollowedShow> Load()
+    {
+        if (!File.Exists(path)) return [];
+        unreadable = true;
+        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        var entries = new List<FollowedShow>();
+        foreach (var row in doc.RootElement.EnumerateArray())
+        {
+            try
+            {
+                var show = row.Deserialize<FollowedShow>();
+                if (show is { Name.Length: > 0, StationId.Length: > 0, SeriesId.Length: > 0 })
+                    entries.Add(show);
+            }
+            catch (JsonException) { }
+        }
+        needsBackup = entries.Count != doc.RootElement.GetArrayLength();
+        unreadable = false;
+        return entries.DistinctBy(s => (s.StationId, s.SeriesId)).ToList();
+    }
+
+    public void Save(List<FollowedShow> entries)
+    {
+        if (unreadable) throw new InvalidDataException("Following file needs recovery.");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Guid.NewGuid() + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(entries));
+            if (needsBackup) File.Copy(path, path + "." + Guid.NewGuid() + ".bak");
+            File.Move(temp, path, true);
+            needsBackup = false;
+        }
+        finally { File.Delete(temp); }
+    }
+}
+
+sealed class VolumeSetting(string path)
+{
+    public int Read()
+    {
+        try
+        {
+            if (File.Exists(path) && int.TryParse(File.ReadAllText(path), out int level))
+                return Math.Clamp(level, 0, 100);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return 100;
+    }
+
+    public void Save(int level)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, Math.Clamp(level, 0, 100).ToString(CultureInfo.InvariantCulture));
+    }
+}
+
+enum PlayerAction { Toggle, Back, Forward, Live }
+
+static class PlayerShortcuts
+{
+    public static PlayerAction? Resolve(string key, bool controlOnly, bool editing, bool repeat)
+    {
+        if (!controlOnly || editing || repeat) return null;
+        return key switch
+        {
+            "P" => PlayerAction.Toggle,
+            "Left" => PlayerAction.Back,
+            "Right" => PlayerAction.Forward,
+            "L" => PlayerAction.Live,
+            _ => null
+        };
+    }
+}
+
+sealed class SleepTimer
+{
+    public DateTimeOffset? Deadline { get; private set; }
+    public void Set(DateTimeOffset now, int? minutes) => Deadline = minutes is int m ? now.AddMinutes(m) : null;
+
+    public void Tick(DateTimeOffset now, Action pause)
+    {
+        if (Deadline is not DateTimeOffset end || now < end) return;
+        Deadline = null;
+        pause();
+    }
+}
+
+record Segment(DateTimeOffset Start, Uri Url);
+
+static class Radio
+{
+    public static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
+    static Radio() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("Relay/0.1 (BBC radio player)");
+
+    public static async Task<Show[]> Schedule(Station station, CancellationToken token, Show[]? cached = null)
+    {
+        var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+        var day = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, london).Date;
+        async Task<List<Show>> Fetch(DateTime date)
+        {
+            var url = $"https://rms.api.bbc.co.uk/v2/broadcasts?service={station.Id}&date={date:yyyy-MM-dd}&limit=100";
+            return ParseSchedule(station, await Client.GetStringAsync(url, token));
+        }
+        return await CombineDays(Fetch(day.AddDays(-1)), Fetch(day), token, cached, day);
+    }
+
+    internal static async Task<Show[]> CombineDays(Task<List<Show>> previous, Task<List<Show>> today,
+                                                   CancellationToken token, Show[]? cached = null, DateTime? day = null)
+    {
+        async Task<List<Show>?> Available(Task<List<Show>> request)
+        {
+            try { return await request; }
+            catch (Exception error) when (error is HttpRequestException or JsonException or TaskCanceledException)
+            {
+                token.ThrowIfCancellationRequested();
+                return null;
+            }
+        }
+        var days = await Task.WhenAll(Available(previous), Available(today));
+        token.ThrowIfCancellationRequested();
+        if (days.All(rows => rows is not { Count: > 0 })) throw new InvalidDataException("Schedule unavailable.");
+        if (cached != null && day.HasValue)
+        {
+            var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+            for (int i = 0; i < days.Length; i++)
+            {
+                if (days[i] is { Count: > 0 }) continue;
+                var missing = day.Value.AddDays(i - 1);
+                days[i] = cached.Where(s => TimeZoneInfo.ConvertTime(s.Start, london).Date == missing).ToList();
+            }
+        }
+        var rows = days.OfType<List<Show>>().SelectMany(d => d).Distinct().OrderBy(s => s.Start).ToArray();
+        return rows;
+    }
+
+    public static List<Show> ParseSchedule(Station station, string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var shows = new List<Show>();
+        static JsonElement Field(JsonElement row, string key) =>
+            row.ValueKind == JsonValueKind.Object && row.TryGetProperty(key, out var value) ? value : default;
+        static string? Text(JsonElement row, string key) =>
+            Field(row, key) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+        static bool Timestamp(JsonElement row, string key, out DateTimeOffset time)
+        {
+            time = default;
+            var field = Field(row, key);
+            return field.ValueKind == JsonValueKind.String && field.TryGetDateTimeOffset(out time);
+        }
+
+        var data = Field(doc.RootElement, "data");
+        if (data.ValueKind != JsonValueKind.Array) throw new JsonException("Missing schedule data.");
+        foreach (var b in data.EnumerateArray())
+        {
+            if (Text(b, "service_id") != station.Id || !Timestamp(b, "start", out var start) ||
+                !Timestamp(b, "end", out var end) || end <= start) continue;
+            var programme = Field(b, "programme");
+            var titles = Field(programme, "titles");
+            if (Text(titles, "primary") is not { Length: > 0 } name) continue;
+            var title = Text(titles, "secondary") is { Length: > 0 } episode ? name + " — " + episode : name;
+            string? series = null;
+            var parents = Field(programme, "ancestors");
+            if (parents.ValueKind == JsonValueKind.Array)
+                foreach (var parent in parents.EnumerateArray())
+                {
+                    var type = Text(parent, "type");
+                    if (type is not ("brand" or "series") || Text(parent, "id") is not { Length: > 0 } id) continue;
+                    series = id;
+                    if (type == "brand") break;
+                }
+            Uri? image = null;
+            var images = Field(programme, "images");
+            if (images.ValueKind == JsonValueKind.Array)
+                foreach (var art in images.EnumerateArray())
+                {
+                    if (!Uri.TryCreate(Text(art, "url")?.Replace("{recipe}", "640x360"), UriKind.Absolute, out var uri)
+                        || uri.Scheme != "https" || !uri.Host.EndsWith(".bbci.co.uk", StringComparison.OrdinalIgnoreCase)) continue;
+                    image = uri;
+                    break;
+                }
+            shows.Add(new(start, end, title, name, series, image));
+        }
+        return shows;
+    }
+
+    public static IEnumerable<Show> Recent(Show[] shows, DateTimeOffset now, string query = "")
+    {
+        var term = query.Trim();
+        var cutoff = now.AddHours(-6);
+        for (int i = shows.Length - 1; i >= 0; i--)
+        {
+            if (shows[i].Start <= cutoff) yield break;
+            if (shows[i].Start <= now && shows[i].Title.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+                yield return shows[i];
+        }
+    }
+
+    public static Show? Latest(Show[] shows, string series, DateTimeOffset now) =>
+        Recent(shows, now).FirstOrDefault(s => s.SeriesId == series);
+
+    public static DateTimeOffset? Skip(DateTimeOffset? position, int seconds, DateTimeOffset now)
+    {
+        var target = (position ?? now).AddSeconds(seconds);
+        return seconds > 0 && target >= now.AddSeconds(-20) ? null : target;
+    }
+
+    public static string Delay(double seconds) => seconds switch
+    {
+        < 35 => "Live",
+        < 60 => $"−{(int)seconds} sec behind live",
+        _ => $"−{(int)(seconds / 60)} min behind live"
+    };
+
+    public static List<Segment> Parse(Uri playlist, string body)
+    {
+        var parts = new List<Segment>();
+        DateTimeOffset? start = null;
+        var duration = TimeSpan.Zero;
+        foreach (var raw in body.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("#EXT-X-PROGRAM-DATE-TIME:"))
+                start = DateTimeOffset.Parse(line[(line.IndexOf(':') + 1)..], CultureInfo.InvariantCulture);
+            else if (line.StartsWith("#EXTINF:"))
+                duration = TimeSpan.FromSeconds(double.Parse(line[8..].Split(',')[0], CultureInfo.InvariantCulture));
+            else if (line.Length > 0 && line[0] != '#')
+            {
+                var url = new Uri(playlist, line);
+                if (start == null || duration <= TimeSpan.Zero || url.Scheme != "https" || url.Host != playlist.Host)
+                    throw new InvalidDataException("Unexpected BBC stream format.");
+                parts.Add(new(start.Value, url));
+                start += duration;
+                duration = TimeSpan.Zero;
+            }
+        }
+        if (parts.Count == 0) throw new InvalidDataException("Empty playlist.");
+        return parts;
+    }
+
+    public static async Task<List<Segment>> Load(Station station, CancellationToken token) =>
+        Parse(station.Playlist, await Client.GetStringAsync(station.Playlist, token));
+
+    public static double RewindMinutes(List<Segment> parts, DateTimeOffset now) =>
+        Math.Clamp((now - parts[0].Start).TotalMinutes, 0, 360);
+
+    public static bool CanStart(List<Segment> parts, DateTimeOffset? target, bool requireStart) =>
+        !requireStart || target == null || target >= parts[0].Start;
+
+    public static int Position(List<Segment> parts, DateTimeOffset? target) =>
+        target == null ? Math.Max(0, parts.Count - 3) :
+        Math.Max(0, parts.FindLastIndex(s => s.Start <= target));
+}
+
+// Feed consecutive MPEG-TS segments to VLC. Keep the buffer bounded even when paused.
+class Broadcast(Station station, List<Segment> parts, int index,
+                Func<Uri, CancellationToken, Task<byte[]>>? fetch = null)
+{
+    public async Task<byte[]> Next(CancellationToken token)
+    {
+        if (index == parts.Count)
+        {
+            var last = parts[^1].Start;
+            for (int attempt = 0; ; attempt++)
+            {
+                parts = await Radio.Load(station, token);
+                index = parts.FindIndex(s => s.Start > last);
+                if (index >= 0) break;
+                if (attempt >= 10) throw new IOException("Stream stopped updating.");
+                await Task.Delay(1500, token);
+            }
+        }
+        var url = parts[index].Url;
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var audio = await (fetch ?? Radio.Client.GetByteArrayAsync)(url, token);
+                if (audio.Length == 0) throw new HttpRequestException("Empty audio segment.");
+                index++;
+                return audio;
+            }
+            catch (Exception error) when (attempt < 2 && !token.IsCancellationRequested &&
+                (error is TaskCanceledException || error is HttpRequestException http &&
+                (http.StatusCode == null || (int)http.StatusCode >= 500 || (int)http.StatusCode == 408)))
+            {
+                await Task.Delay(250 << attempt, token);
+            }
+        }
+    }
+}

@@ -2,7 +2,9 @@ import AVFoundation
 import Foundation
 @main struct Smoke {
     @MainActor static func main() async throws {
-        let r = Radio()
+        let suite = "RelaySmoke." + UUID().uuidString
+        defer { UserDefaults.standard.removePersistentDomain(forName:suite) }
+        let r = Radio(preferences:UserDefaults(suiteName:suite)!)
         for station in Station.all {
             do {
                 let shows = try await Show.schedule(station,day:Date())

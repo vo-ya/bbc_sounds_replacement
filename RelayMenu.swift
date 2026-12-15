@@ -1,21 +1,42 @@
 import SwiftUI
 import AVFoundation
 
+struct MuteButton: View {
+    @ObservedObject var r: Radio
+    var body: some View {
+        let label = r.muted ? "Unmute Relay" : "Mute Relay"
+        Button { r.toggleMute() } label: {
+            Image(systemName:r.muted ? "speaker.slash.fill" : "speaker.wave.1.fill")
+                .frame(width:20,height:20)
+        }.help(label).accessibilityLabel(label)
+    }
+}
+
 struct RelayMenu: View {
     @ObservedObject var r: Radio
+    @ObservedObject var catalogue: Catalogue
+    @ObservedObject var mini: MiniPlayerPanel
+    var showMainWindow: (() -> Void)? = nil
+    @StateObject private var artworkLoader = MiniArtwork()
     @Environment(\.openWindow) private var openWindow
 
     private var loaded: Bool { r.player.currentItem != nil }
     private var station: Station? { loaded ? r.playing : r.station }
     private var date: Date { r.pending ?? (r.length > 0 ? r.clock : r.now) }
     private var show: Show? { loaded ? r.programme(at:date) : r.current }
+    private var imageURL: URL? { loaded ? r.episode?.image ?? show?.image : show?.image }
+    private var cover: (url:URL,image:NSImage,color:Color)? {
+        artworkLoader.cover.flatMap { $0.url == imageURL ? $0 : nil }
+    }
+    private var accent: Color { cover?.color ?? station?.color ?? orange }
+    private var animating: Bool { loaded && r.wantsPlay && r.player.timeControlStatus == .playing }
     private var title: String {
-        if !loaded { return show?.title ?? "BBC " + r.station.name }
+        if !loaded { return show?.title ?? "Live radio" }
         return r.episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
-            ?? show?.title ?? station.map { "BBC " + $0.name } ?? "Relay"
+            ?? show?.title ?? "Live radio"
     }
     private var source: String {
-        if let station { return show == nil ? "Live radio" : "BBC " + station.name }
+        if let station { return "BBC " + station.name }
         if let episode = r.episode {
             return episode.titles.primary == episode.title ? episode.network?.short_title ?? "On demand" : episode.titles.primary
         }
@@ -47,23 +68,38 @@ struct RelayMenu: View {
                 }.disabled(r.resolving != nil)
             }
             HStack {
-                Image(systemName:"speaker.fill")
-                Slider(value:Binding(get:{ Double(r.player.volume) },set:{ r.player.volume = Float($0) }))
+                MuteButton(r:r)
+                Slider(value:$r.volume)
                     .accessibilityLabel("Volume")
                 Image(systemName:"speaker.wave.3.fill")
             }.foregroundStyle(.secondary).controlSize(.small)
             Divider()
             HStack {
                 Button {
-                    openWindow(id:"radio")
+                    if let showMainWindow { showMainWindow() } else { openWindow(id:"radio") }
                     NSApp.activate(ignoringOtherApps:true)
                 } label: { Label("Show Relay",systemImage:"macwindow") }
+                Spacer()
+                Menu {
+                    ForEach([15,30,60],id:\.self) { minutes in
+                        Button("\(minutes) minutes") { r.setSleepTimer(minutes:minutes) }
+                    }
+                    if r.sleepDeadline != nil {
+                        Button("Cancel timer") { r.setSleepTimer(minutes:nil) }
+                    }
+                } label: {
+                    Label(r.sleepDeadline.map { time($0) } ?? "Sleep",systemImage:"moon.fill")
+                }.menuStyle(.borderlessButton).fixedSize().help("Sleep timer")
                 Spacer()
                 Button("Quit Relay") { NSApp.terminate(nil) }.foregroundStyle(.secondary)
             }.font(.callout)
         }
-        .padding(16).frame(width:344).background(ink).buttonStyle(.plain).tint(orange)
+        .padding(16).frame(width:344)
+        .background(LinearGradient(colors:[accent.opacity(0.42),accent.opacity(0.15),ink],
+                                   startPoint:.top,endPoint:.bottom).background(ink))
+        .buttonStyle(.plain).tint(orange)
         .environment(\.colorScheme,.dark)
+        .task(id:imageURL) { await artworkLoader.load(imageURL) }
         .onDisappear { r.drag = nil }
         .task(id:show == nil && loaded ? r.playing : nil) {
             guard loaded, let playing = r.playing, show == nil else { return }
@@ -73,25 +109,74 @@ struct RelayMenu: View {
 
     private var artwork: some View {
         ZStack(alignment:.bottomLeading) {
-            let accent = station?.color ?? orange
             LinearGradient(colors:[accent.opacity(0.65),accent.opacity(0.12)],startPoint:.topLeading,endPoint:.bottomTrailing)
             Image(systemName:"waveform").font(.system(size:100,weight:.bold))
                 .foregroundStyle(accent.opacity(0.6)).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing).padding(12)
-            AsyncImage(url:loaded ? r.episode?.image ?? show?.image : show?.image) { image in
-                image.resizable().scaledToFill()
-            } placeholder: { Color.clear }
-            .frame(width:312,height:176).clipped()
+            if let cover {
+                Image(nsImage:cover.image).resizable().scaledToFill()
+                    .frame(width:312,height:176).clipped()
+            }
             LinearGradient(colors:[.clear,.black.opacity(0.92)],startPoint:.top,endPoint:.bottom)
             VStack(alignment:.leading,spacing:4) {
-                HStack(spacing:5) {
-                    Circle().fill(r.wantsPlay ? orange : .white.opacity(0.65)).frame(width:7,height:7)
-                    Text(status.uppercased()).font(.caption2.bold()).tracking(1)
-                }.padding(.horizontal,9).padding(.vertical,5).background(.black.opacity(0.75),in:Capsule())
+                HStack(spacing:8) {
+                    HStack(spacing:6) {
+                        if animating {
+                            Image(systemName:"waveform").symbolEffect(.variableColor.iterative.reversing,options:.repeating)
+                                .foregroundStyle(orange).accessibilityHidden(true)
+                        } else {
+                            Circle().fill(.white.opacity(0.65)).frame(width:7,height:7)
+                        }
+                        Text(status.uppercased()).font(.caption2.bold()).tracking(1)
+                    }.padding(.horizontal,9).frame(height:26).background(.black.opacity(0.75),in:Capsule())
+                    Spacer()
+                    favourite
+                    let pinned = mini.panel != nil
+                    Button { mini.toggle(r:r,catalogue:catalogue) { openWindow(id:"radio") } } label: {
+                        Image(systemName:pinned ? "pin.fill" : "pin")
+                            .foregroundStyle(pinned ? orange : .white)
+                            .frame(width:28,height:28).background(.black.opacity(0.75),in:Circle())
+                    }.help(pinned ? "Unpin mini player" : "Pin above other windows")
+                    .accessibilityLabel(pinned ? "Unpin mini player" : "Pin mini player")
+                }
                 Spacer()
-                Text(source).font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                stationMenu
                 Text(title).font(.system(size:21,weight:.bold)).lineLimit(2).help(title)
             }.foregroundStyle(.white).padding(14)
         }.frame(width:312,height:176).clipShape(RoundedRectangle(cornerRadius:12))
+    }
+
+    @ViewBuilder private var favourite: some View {
+        if let id = loaded ? r.episodeContainer ?? show?.containerID : show?.containerID {
+            let name = loaded ? r.episode?.titles.primary ?? title : title
+            let saved = catalogue.followed.contains { $0.id == id }
+            let label = (saved ? "Unfollow " : "Follow ") + name
+            Button { catalogue.toggleShow(id,title:name) } label: {
+                Image(systemName:saved ? "heart.fill" : "heart")
+                    .foregroundStyle(saved ? orange : .white)
+                    .frame(width:28,height:28).background(.black.opacity(0.75),in:Circle())
+            }.help(label).accessibilityLabel(label)
+        }
+    }
+
+    private var stationMenu: some View {
+        Menu {
+            ForEach(Station.all) { choice in
+                Button {
+                    if choice != r.station { r.shows = []; r.station = choice }
+                    r.play(choice)
+                } label: {
+                    if loaded && choice == r.playing {
+                        Label("BBC " + choice.name,systemImage:"checkmark")
+                    } else { Text("BBC " + choice.name) }
+                }
+            }
+        } label: {
+            HStack(spacing:5) {
+                Text(source).lineLimit(1)
+                Image(systemName:"chevron.down").font(.caption2.bold())
+            }.font(.callout.weight(.semibold))
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal:false,vertical:true)
+        .help("Switch to a live station").accessibilityLabel(source + ", switch station")
     }
 
     private var timeline: some View {
@@ -99,11 +184,16 @@ struct RelayMenu: View {
         return VStack(spacing:3) {
             Slider(value:Binding(get:{ r.drag ?? r.position },set:{ r.drag = $0 }),in:0...max(1,r.length)) { editing in
                 if !editing, let target = r.drag { r.seek(target); r.drag = nil }
-            }.disabled(r.length == 0).accessibilityLabel("Playback position")
+            }.disabled(r.length == 0).accessibilityLabel("Playback position").accessibilityValue(r.spokenPosition)
             HStack {
                 Text(r.live ? time(date.addingTimeInterval(value-r.position)) : elapsed(value))
                 Spacer()
                 if r.live {
+                    let delay = max(0,r.length - value)
+                    if delay >= 30 {
+                        Text(delay < 60 ? "−\(Int(delay)) sec behind live" : "−\(Int(delay / 60)) min behind live")
+                        Spacer()
+                    }
                     Button("Go Live") { r.returnToLive() }.foregroundStyle(orange).disabled(r.length == 0)
                 } else {
                     Text(r.length > 0 ? elapsed(r.length) : "–:––")
