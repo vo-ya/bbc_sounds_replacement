@@ -20,6 +20,41 @@ public partial class MainWindow
     Show? listening;
     int volume = 100;
 
+    readonly SleepTimer sleep = new();
+
+    void SleepMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = MenuFor(sender);
+        foreach (int? minutes in new int?[] { 15, 30, 60, null })
+        {
+            if (minutes == null && sleep.Deadline == null) continue;
+            var item = new MenuItem { Header = minutes == null ? "Cancel timer" : $"{minutes} minutes" };
+            item.Click += (_, _) =>
+            {
+                sleep.Set(DateTimeOffset.UtcNow, minutes);
+                mini.Sleep.Content = sleep.Deadline?.LocalDateTime.ToString("HH:mm") ?? "Sleep";
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    void PauseForSleep()
+    {
+        mini.Sleep.Content = "Sleep";
+        replayLookup.Cancel();
+        if (player?.State == VLCState.Playing)
+        {
+            player.SetPause(true);
+            Toggle.Content = "Resume";
+        }
+        else if (loading || player != null && player.State != VLCState.Paused)
+        {
+            Stop();
+            Status.Text = "Ready";
+        }
+    }
+
     void SetupTray()
     {
         if (File.Exists(library))
@@ -54,6 +89,7 @@ public partial class MainWindow
             if (listening?.SeriesId is string id)
                 ToggleFollow(new(Current.Id, id, listening.Name));
         };
+        mini.Sleep.Click += SleepMenu;
         mini.Following.Click += OpenFollowing;
         mini.ShowRelay.Click += ShowMain;
         mini.Quit.Click += (_, _) => Close();

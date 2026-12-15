@@ -39,6 +39,19 @@ Check(schedule[0].Name == "News" && schedule[0].Title == "News — Tonight" && s
 Check(schedule[0].Image?.AbsolutePath == "/images/ic/640x360/cover.jpg", "Artwork sizing");
 Check(schedule[1].Image == null && schedule[1].SeriesId == null, "Missing metadata");
 Check(Radio.Latest(schedule, "b", boundary) == schedule[0] && Radio.Latest(schedule, "b", boundary.AddHours(6)) == null, "Following replay window");
+var timer = new SleepTimer();
+int pauses = 0;
+timer.Set(boundary, 15);
+timer.Set(boundary, 30);
+timer.Tick(boundary.AddMinutes(15), () => pauses++);
+Check(pauses == 0, "Timer replacement");
+timer.Tick(boundary.AddMinutes(30), () => pauses++);
+timer.Tick(boundary.AddMinutes(31), () => pauses++);
+Check(pauses == 1 && timer.Deadline == null, "One pause per deadline");
+timer.Set(boundary, 60);
+timer.Set(boundary, null);
+timer.Tick(boundary.AddHours(2), () => pauses++);
+Check(pauses == 1, "Cancelled timer");
 var lookup = new ReplayLookup();
 var oldChoice = lookup.Begin();
 var lastChoice = lookup.Begin();
@@ -62,6 +75,20 @@ catch (System.IO.InvalidDataException) { }
 try { await Radio.CombineDays(available, outage, new CancellationToken(true)); throw new Exception("Cancellation ignored"); }
 catch (OperationCanceledException) { }
 Console.WriteLine("Offline checks passed.");
+if (args is ["--timer-vlc", var audioPath])
+{
+    Core.Initialize("/Applications/VLC.app/Contents/MacOS/lib");
+    using var engine = new LibVLC("--no-video", "--aout=dummy");
+    using var audio = new Media(engine, audioPath, FromType.FromPath);
+    using var playback = new MediaPlayer(engine);
+    Check(playback.Play(audio), "Timer test playback");
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+    while (playback.State != VLCState.Playing) await Task.Delay(50, timeout.Token);
+    timer.Set(boundary, 15);
+    timer.Tick(boundary.AddMinutes(15), () => playback.SetPause(true));
+    while (playback.State != VLCState.Paused) await Task.Delay(50, timeout.Token);
+    Console.WriteLine("VLC sleep pause passed");
+}
 if (!args.Contains("--live")) return;
 
 await Parallel.ForEachAsync(stations, new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (station, token) =>

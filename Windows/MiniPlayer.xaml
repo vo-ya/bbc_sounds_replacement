@@ -89,6 +89,7 @@
     <DockPanel>
      <Button x:Name="ShowRelay" Content="Show Relay"/>
      <Button x:Name="Quit" DockPanel.Dock="Right" Content="Quit" Foreground="#BFBFC6"/>
+     <Button x:Name="Sleep" DockPanel.Dock="Right" Content="Sleep" ToolTip="Sleep timer"/>
      <Button x:Name="Following" HorizontalAlignment="Center" Content="Following"/>
     </DockPanel>
    </Border>

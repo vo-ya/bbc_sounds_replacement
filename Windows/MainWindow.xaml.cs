@@ -153,6 +153,7 @@ public partial class MainWindow : Window
     void Update()
     {
         var now = DateTimeOffset.UtcNow;
+        sleep.Tick(now, PauseForSleep);
         if (now >= refresh) LoadSchedule();
         RefreshRecent(now);
         var time = player == null ? now : Playhead;

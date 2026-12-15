@@ -43,6 +43,19 @@ sealed class ReplayLookup
     }
 }
 
+sealed class SleepTimer
+{
+    public DateTimeOffset? Deadline { get; private set; }
+    public void Set(DateTimeOffset now, int? minutes) => Deadline = minutes is int m ? now.AddMinutes(m) : null;
+
+    public void Tick(DateTimeOffset now, Action pause)
+    {
+        if (Deadline is not DateTimeOffset end || now < end) return;
+        Deadline = null;
+        pause();
+    }
+}
+
 record Segment(DateTimeOffset Start, Uri Url);
 
 static class Radio

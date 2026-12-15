@@ -14,6 +14,7 @@ Click **Mini player** in the sidebar or click Relay’s icon in the Windows syst
 
 - Click the station name to switch stations. The artwork, background colour and title follow the programme at the playback position. A waveform animates during playback.
 - Drag the timeline or use the 30-second buttons. The delay appears when you’re at least 35 seconds behind the broadcast. **Go live** takes you back to the live stream. The volume slider controls Relay.
+- In the source build, choose **Sleep** for 15, 30 or 60 minutes. Click the stop time to change or cancel it. The timer runs while the mini player is hidden.
 - Click the pin to keep the player above other windows. Drag the artwork to move it. Press Escape or click the small × to hide it.
 - Click the heart to follow a show when the BBC supplies a series or brand ID. **Following** in either window lets you replay the latest broadcast that started within the last six hours or unfollow a show. Relay saves the list on this PC in `%LOCALAPPDATA%\Relay\Following.json`.
 
