@@ -24,6 +24,13 @@ import Foundation
         precondition(first.containerID == "abc" && first.seriesID == "bbc_radio_fourfm:abc")
         let second = airing("2","b",90)
         let rows = [airing("0","past",-30),first,second,airing("3","a",120),airing("4","c",90,"bbc_6music")]
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let json = String(decoding:try encoder.encode(first),as:UTF8.self)
+        let mixed = Data(#"{"data":[null,{},\#(json)]}"#.utf8)
+        let decoded = try Show.decodeSchedule(mixed,station:Station.all[0])
+        precondition(decoded.map(\.id) == [first.id])
+        precondition((try? Show.decodeSchedule(mixed,station:Station.all[1])) == nil)
         let radio = Radio()
         let days = Show.scheduleDays(around:now)
         let cached = airing("cached","a",days[0].timeIntervalSince(now) + 3600)

@@ -55,11 +55,24 @@ struct Show: Codable, Identifiable {
         format.timeZone = TimeZone(identifier:"Europe/London")
         format.dateFormat = "yyyy-MM-dd"
         let url = URL(string:"https://rms.api.bbc.co.uk/v2/broadcasts?service=\(station.id)&date=\(format.string(from:day))&limit=100")!
-        let (data,_) = try await URLSession.shared.data(from:url)
-        struct Result: Decodable { let data: [Show] }
+        let (data,response) = try await URLSession.shared.data(from:url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try decodeSchedule(data,station:station)
+    }
+    static func decodeSchedule(_ data:Data, station:Station) throws -> [Show] {
+        struct Row: Decodable {
+            let show: Show?
+            init(from decoder:Decoder) { show = try? Show(from:decoder) }
+        }
+        struct Result: Decodable { let data: [Row] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(Result.self,from:data).data.filter { $0.service_id == station.id }
+        let rows = try decoder.decode(Result.self,from:data).data
+        let listings = rows.compactMap(\.show).filter {
+            $0.service_id == station.id && $0.end > $0.start && !$0.title.isEmpty
+        }
+        guard !listings.isEmpty else { throw URLError(.cannotDecodeContentData) }
+        return listings
     }
 }
 
