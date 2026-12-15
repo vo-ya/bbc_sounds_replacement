@@ -39,6 +39,10 @@ Check(schedule[0].Name == "News" && schedule[0].Title == "News — Tonight" && s
 Check(schedule[0].Image?.AbsolutePath == "/images/ic/640x360/cover.jpg", "Artwork sizing");
 Check(schedule[1].Image == null && schedule[1].SeriesId == null, "Missing metadata");
 Check(Radio.Latest(schedule, "b", boundary) == schedule[0] && Radio.Latest(schedule, "b", boundary.AddHours(6)) == null, "Following replay window");
+var expiry = schedule[0].Start.AddHours(6);
+Check(Radio.Recent(schedule, expiry.AddTicks(-1)).SequenceEqual(schedule.Reverse()), "Before expiry");
+Check(Radio.Recent(schedule, expiry).Single() == schedule[1] && Radio.Latest(schedule, "b", expiry) == null, "Exact expiry");
+Check(Radio.Recent(schedule, boundary).Single() == schedule[0], "Exclude future broadcasts");
 Check(Radio.Delay(34) == "Live" && Radio.Delay(35).Contains("35 sec") && Radio.Delay(735).Contains("12 min"), "Delay labels");
 var outage = Task.FromException<System.Collections.Generic.List<Show>>(new System.Net.Http.HttpRequestException());
 var available = Task.FromResult(schedule.ToList());

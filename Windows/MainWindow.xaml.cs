@@ -31,7 +31,6 @@ public partial class MainWindow : Window
     Show[] shows = [];
     DateTimeOffset start, refresh;
     DateTimeOffset Playhead => start.AddMilliseconds(Math.Max(0, player?.Time ?? 0));
-    Show? displayed;
     bool loading, applyVolume;
 
     public MainWindow()
@@ -80,7 +79,6 @@ public partial class MainWindow : Window
             var result = await Radio.Schedule(Current, token);
             if (token.IsCancellationRequested) return;
             shows = result;
-            displayed = null;
             Hint.Text = "Double-click a programme to play from the start. Times are local.";
             Update();
         }
@@ -140,11 +138,12 @@ public partial class MainWindow : Window
     {
         var now = DateTimeOffset.UtcNow;
         if (now >= refresh) LoadSchedule();
-        var current = shows.LastOrDefault(s => s.Start <= now && now < s.End);
-        if (current != displayed || (current == null && Recent.ItemsSource == null))
+        var recent = Radio.Recent(shows, now);
+        if (Recent.ItemsSource is not Show[] visible || !recent.SequenceEqual(visible))
         {
-            displayed = current;
-            Recent.ItemsSource = shows.Where(s => s.Start <= now && s.Start > now.AddHours(-6)).Reverse().ToArray();
+            var selection = Recent.SelectedItem;
+            Recent.ItemsSource = recent.ToArray();
+            Recent.SelectedItem = selection;
         }
         var time = player == null ? now : Playhead;
         listening = shows.LastOrDefault(s => s.Start <= time && time < s.End);

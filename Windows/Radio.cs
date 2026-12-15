@@ -113,8 +113,18 @@ static class Radio
         return shows;
     }
 
+    public static IEnumerable<Show> Recent(Show[] shows, DateTimeOffset now)
+    {
+        var cutoff = now.AddHours(-6);
+        for (int i = shows.Length - 1; i >= 0; i--)
+        {
+            if (shows[i].Start <= cutoff) yield break;
+            if (shows[i].Start <= now) yield return shows[i];
+        }
+    }
+
     public static Show? Latest(Show[] shows, string series, DateTimeOffset now) =>
-        shows.LastOrDefault(s => s.SeriesId == series && s.Start <= now && s.Start > now.AddHours(-6));
+        Recent(shows, now).FirstOrDefault(s => s.SeriesId == series);
 
     public static string Delay(double seconds) => seconds switch
     {
