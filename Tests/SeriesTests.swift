@@ -1,4 +1,5 @@
 import Foundation
+import AVFoundation
 
 @main struct SeriesTests {
     @MainActor static func main() async throws {
@@ -43,6 +44,17 @@ import Foundation
         await Task.yield()
         precondition(!radio.wantsPlay && radio.resolving == nil && radio.message == nil)
         let days = Show.scheduleDays(around:now)
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
+        radio.player.isMuted = true
+        radio.play(file:missing)
+        radio.drag = 15
+        for _ in 0..<100 where radio.player.currentItem?.status != .failed {
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        precondition(radio.player.currentItem?.status == .failed)
+        radio.tick()
+        precondition(radio.player.currentItem == nil && radio.local == nil && radio.drag == nil)
+        precondition(!radio.wantsPlay && radio.message != nil)
         let cached = airing("cached","a",days[0].timeIntervalSince(now) + 3600)
         let fresh = airing("fresh","b",days[2].timeIntervalSince(now) + 3600)
         radio.shows = [cached,rows[4]]

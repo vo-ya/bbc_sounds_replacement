@@ -238,6 +238,12 @@ struct Show: Codable, Identifiable {
             if item.status == .failed {
                 message = item.error?.localizedDescription ?? "Stream unavailable. Try the BBC directory."
                 player.replaceCurrentItem(with:nil)
+                playing = nil
+                playbackShows = []
+                local = nil
+                episode = nil
+                episodeContainer = nil
+                drag = nil
                 pending = nil
                 wantsPlay = false
             } else if let date = pending, item.status == .readyToPlay && length > 0 {
