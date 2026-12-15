@@ -43,6 +43,12 @@ struct Show: Codable, Identifiable {
         let name = title.replacingOccurrences(of:"/",with:"-").replacingOccurrences(of:":",with:"-")
         return Radio.folder.appendingPathComponent("\(name.prefix(70)) - \(pid).m4a")
     }
+    static func scheduleDays(around date:Date) -> [Date] {
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(identifier:"Europe/London")!
+        let today = calendar.startOfDay(for:date)
+        return [0,-1,1].compactMap { calendar.date(byAdding:.day,value:$0,to:today) }
+    }
     static func schedule(_ station:Station, day:Date) async throws -> [Show] {
         let format = DateFormatter()
         format.locale = Locale(identifier:"en_US_POSIX")
@@ -163,8 +169,8 @@ struct Show: Codable, Identifiable {
         let requested = station
         loading = true
         var result = [String:Show]()
-        for offset in [0,-86400,86400] {
-            let list = try? await Show.schedule(requested,day:Date().addingTimeInterval(Double(offset)))
+        for day in Show.scheduleDays(around:Date()) {
+            let list = try? await Show.schedule(requested,day:day)
             guard requested == station, !Task.isCancelled else { return }
             for show in list ?? [] { result[show.id] = show }
             shows = result.values.sorted { $0.start < $1.start }

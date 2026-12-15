@@ -81,9 +81,9 @@ extension Radio {
         let services = Set(subscriptions.map(\.service))
         for station in Station.all where services.contains(station.id) {
             var listings = [Show]()
-            for day in [0,1,-1] {
+            for day in Show.scheduleDays(around:Date()) {
                 guard !Task.isCancelled else { return }
-                if let rows = try? await Show.schedule(station,day:Date().addingTimeInterval(Double(day)*86400)) {
+                if let rows = try? await Show.schedule(station,day:day) {
                     listings += rows
                 }
             }

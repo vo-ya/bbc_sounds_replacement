@@ -8,6 +8,12 @@ import Foundation
         let boundary = try Recorder.startPoint(playlist,offset:12)
         precondition(boundary.index == -1 && boundary.skip == 0)
         precondition((try? Recorder.startPoint(["#EXTINF:nan,"],offset:0)) == nil)
+        let iso = ISO8601DateFormatter()
+        for (stamp,hours) in [("2026-03-29T22:30:00Z",23),("2026-10-25T23:30:00Z",25)] {
+            let days = Show.scheduleDays(around:iso.date(from:stamp)!)
+            precondition(days.count == 3 && days[1] < days[0])
+            precondition(days[2].timeIntervalSince(days[0]) == Double(hours * 3600))
+        }
         let now = Date()
         func airing(_ pid:String,_ episode:String,_ seconds:Double,_ station:String = "bbc_radio_fourfm") -> Show {
             Show(pid:pid,service_id:station,start:now.addingTimeInterval(seconds),end:now.addingTimeInterval(seconds+600),
