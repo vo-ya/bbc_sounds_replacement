@@ -24,15 +24,17 @@ Check(sample[1].Start == boundary && sample[1].Url.AbsolutePath.EndsWith("/b.ts"
 Check(Radio.Position(sample, boundary.AddMilliseconds(-1)) == 0 && Radio.Position(sample, boundary) == 1, "Seek boundary");
 Check(Radio.Position(sample, DateTimeOffset.MinValue) == 0 && Radio.Position(sample, null) == 0, "Short playlist");
 var schedule = Radio.ParseSchedule(stations[0], """
-{"data":[
+{"data":[null, {}, {"service_id":"bbc_radio_fourfm","start":"bad"},
+ {"service_id":"bbc_radio_fourfm","start":"2026-01-02T23:00:00Z","end":"2026-01-02T22:00:00Z","programme":{"titles":{"primary":"Invalid"}}},
  {"service_id":"bbc_radio_fourfm","start":"2026-01-02T23:00:00Z","end":"2026-01-03T00:01:00Z",
   "programme":{"titles":{"primary":"News","secondary":"Tonight"},
-  "ancestors":[{"type":"series","id":"a"},{"type":"brand","id":"b"}],
-  "images":[{"url":"https://ichef.bbci.co.uk/images/ic/{recipe}/cover.jpg"}]}},
+  "ancestors":[null,{"type":"series","id":"a"},{"type":"brand","id":"b"}],
+  "images":[null,{"url":123},{"url":"https://invalid.example/cover.jpg"},{"url":"https://ichef.bbci.co.uk/images/ic/{recipe}/cover.jpg"}]}},
  {"service_id":"bbc_radio_fourfm","start":"2026-01-03T00:01:00Z","end":"2026-01-03T00:30:00Z",
   "programme":{"titles":{"primary":"Music"}}}
 ]}
 """).ToArray();
+Check(schedule.Length == 2, "Malformed rows isolated");
 Check(schedule[0].Name == "News" && schedule[0].Title == "News — Tonight" && schedule[0].SeriesId == "b", "Follow brand");
 Check(schedule[0].Image?.AbsolutePath == "/images/ic/640x360/cover.jpg", "Artwork sizing");
 Check(schedule[1].Image == null && schedule[1].SeriesId == null, "Missing metadata");

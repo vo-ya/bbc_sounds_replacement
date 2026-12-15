@@ -67,32 +67,48 @@ static class Radio
     {
         using var doc = JsonDocument.Parse(json);
         var shows = new List<Show>();
-        foreach (var b in doc.RootElement.GetProperty("data").EnumerateArray())
+        static JsonElement Field(JsonElement row, string key) =>
+            row.ValueKind == JsonValueKind.Object && row.TryGetProperty(key, out var value) ? value : default;
+        static string? Text(JsonElement row, string key) =>
+            Field(row, key) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+        static bool Timestamp(JsonElement row, string key, out DateTimeOffset time)
         {
-            if (b.GetProperty("service_id").GetString() != station.Id) continue;
-            var programme = b.GetProperty("programme");
-            var titles = programme.GetProperty("titles");
-            var name = titles.GetProperty("primary").GetString() ?? station.Name;
-            var title = name;
-            if (titles.TryGetProperty("secondary", out var sub) && sub.GetString() is { Length: > 0 } episode)
-                title += " — " + episode;
+            time = default;
+            var field = Field(row, key);
+            return field.ValueKind == JsonValueKind.String && field.TryGetDateTimeOffset(out time);
+        }
+
+        var data = Field(doc.RootElement, "data");
+        if (data.ValueKind != JsonValueKind.Array) throw new JsonException("Missing schedule data.");
+        foreach (var b in data.EnumerateArray())
+        {
+            if (Text(b, "service_id") != station.Id || !Timestamp(b, "start", out var start) ||
+                !Timestamp(b, "end", out var end) || end <= start) continue;
+            var programme = Field(b, "programme");
+            var titles = Field(programme, "titles");
+            if (Text(titles, "primary") is not { Length: > 0 } name) continue;
+            var title = Text(titles, "secondary") is { Length: > 0 } episode ? name + " — " + episode : name;
             string? series = null;
-            if (programme.TryGetProperty("ancestors", out var parents) && parents.ValueKind == JsonValueKind.Array)
+            var parents = Field(programme, "ancestors");
+            if (parents.ValueKind == JsonValueKind.Array)
                 foreach (var parent in parents.EnumerateArray())
                 {
-                    if (!parent.TryGetProperty("type", out var type) || type.GetString() is not ("brand" or "series")
-                        || !parent.TryGetProperty("id", out var id)) continue;
-                    series = id.GetString();
-                    if (type.GetString() == "brand") break;
+                    var type = Text(parent, "type");
+                    if (type is not ("brand" or "series") || Text(parent, "id") is not { Length: > 0 } id) continue;
+                    series = id;
+                    if (type == "brand") break;
                 }
             Uri? image = null;
-            if (programme.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array &&
-                images.GetArrayLength() > 0 && images[0].TryGetProperty("url", out var url) &&
-                Uri.TryCreate(url.GetString()?.Replace("{recipe}", "640x360"), UriKind.Absolute, out var uri)
-                && uri.Scheme == "https" && uri.Host.EndsWith(".bbci.co.uk", StringComparison.OrdinalIgnoreCase))
-                image = uri;
-            shows.Add(new(b.GetProperty("start").GetDateTimeOffset(), b.GetProperty("end").GetDateTimeOffset(),
-                          title, name, series, image));
+            var images = Field(programme, "images");
+            if (images.ValueKind == JsonValueKind.Array)
+                foreach (var art in images.EnumerateArray())
+                {
+                    if (!Uri.TryCreate(Text(art, "url")?.Replace("{recipe}", "640x360"), UriKind.Absolute, out var uri)
+                        || uri.Scheme != "https" || !uri.Host.EndsWith(".bbci.co.uk", StringComparison.OrdinalIgnoreCase)) continue;
+                    image = uri;
+                    break;
+                }
+            shows.Add(new(start, end, title, name, series, image));
         }
         return shows;
     }
