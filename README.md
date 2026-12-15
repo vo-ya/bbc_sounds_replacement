@@ -89,6 +89,8 @@ Choose **Show Relay** to reopen the main window or **Quit Relay** to exit the ap
 
 ## On demand
 
+Relay remembers your place in episodes and local recordings on this Mac. It saves progress on pause, when switching items and during playback. Items within two seconds of the end restart from the beginning.
+
 Open **On demand → Choose stations**, star the stations you want and click **Done → Fetch**. Relay remembers your choices. It fetches listings only when requested and starts streaming audio when you press play.
 
 ![On-demand favourites showing recent programmes from BBC Radio Scotland and Radio 1, with Edit favourites and Refresh controls](docs/screenshots/favourites.png)

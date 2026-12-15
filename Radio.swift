@@ -245,8 +245,24 @@ struct Show: Codable, Identifiable {
         }
         loading = false
     }
+    private var resumeAt: Double?
+    private var lastCheckpoint = Date.distantPast
+    private var resumeKey: String? {
+        if let episode { return "episode:" + episode.id }
+        return local.map { "file:" + $0.lastPathComponent }
+    }
+    func checkpoint() {
+        guard let key = resumeKey, resumeAt == nil, length > 0, player.currentItem?.status == .readyToPlay else { return }
+        var saved = preferences.dictionary(forKey:"playbackProgress") as? [String:Double] ?? [:]
+        let point = position
+        saved[key] = point >= 3 && point < length - 2 ? point : nil
+        preferences.set(saved,forKey:"playbackProgress")
+        lastCheckpoint = Date()
+    }
+
     func play(_ station:Station? = nil, from date:Date? = nil, file:URL? = nil, remote:(Listing,URL)? = nil) {
         guard let url = remote?.1 ?? file ?? station?.url else { return }
+        checkpoint()
         cancelStreamRequest()
         episodeContainer = remote?.0.container?.id
         episode = remote?.0
@@ -257,15 +273,18 @@ struct Show: Codable, Identifiable {
         pending = date
         wantsPlay = true
         player.replaceCurrentItem(with:AVPlayerItem(url:url))
-        if date == nil { player.play() }
+        resumeAt = resumeKey.flatMap { preferences.dictionary(forKey:"playbackProgress")?[$0] as? Double }
+        lastCheckpoint = Date()
+        if date == nil && resumeAt == nil { player.play() }
     }
     func seek(_ seconds:Double) {
         guard let range else { return }
+        resumeAt = nil
         player.seek(to:CMTime(seconds:range.start.seconds + min(length,max(0,seconds)),preferredTimescale:600))
     }
     func toggle() {
         cancelStreamRequest()
-        if wantsPlay { player.pause() }
+        if wantsPlay { player.pause(); checkpoint() }
         else {
             if !live && position >= length-0.3 { seek(0) }
             player.play()
@@ -283,6 +302,7 @@ struct Show: Codable, Identifiable {
             sleepDeadline = nil
             cancelStreamRequest()
             player.pause()
+            checkpoint()
             wantsPlay = false
         }
         if let item = player.currentItem {
@@ -297,12 +317,25 @@ struct Show: Codable, Identifiable {
                 drag = nil
                 pending = nil
                 wantsPlay = false
+            } else if let saved = resumeAt, item.status == .readyToPlay {
+                if length > 0 {
+                    resumeAt = nil
+                    if saved < length - 2 { seek(saved) }
+                    if wantsPlay { player.play() }
+                } else {
+                    // Some streams publish a seekable range only after playback begins.
+                    if wantsPlay && player.timeControlStatus == .paused { player.play() }
+                    if player.currentTime().seconds > 3 { resumeAt = nil }
+                }
             } else if let date = pending, item.status == .readyToPlay && length > 0 {
                 pending = nil
                 seek(position + date.timeIntervalSince(clock))
                 if wantsPlay { player.play() }
             } else if !live && player.rate == 0 && length > 0 && position >= length-0.3 {
+                if wantsPlay { checkpoint() }
                 wantsPlay = false
+            } else if wantsPlay && !live && instant.timeIntervalSince(lastCheckpoint) >= 15 {
+                checkpoint()
             }
         }
         for job in queue where job.start <= now && !active.contains(job.id) {

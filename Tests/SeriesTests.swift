@@ -77,6 +77,31 @@ import AVFoundation
         radio.toggle()
         radio.tick(at:now.addingTimeInterval(2000))
         precondition(radio.wantsPlay)
+        radio.seek(5)
+        try await Task.sleep(for:.milliseconds(250))
+        radio.toggle()
+        let resumed = Radio(preferences:prefs)
+        resumed.player.isMuted = true
+        resumed.play(file:audioURL)
+        for _ in 0..<60 where resumed.position < 4.8 {
+            try await Task.sleep(for:.milliseconds(50))
+            resumed.tick()
+        }
+        precondition(resumed.position >= 4.8 && resumed.position < 6)
+        resumed.seek(9)
+        try await Task.sleep(for:.milliseconds(250))
+        resumed.toggle()
+        precondition(prefs.dictionary(forKey:"playbackProgress")?.isEmpty == true)
+        let episodeRadio = Radio(preferences:prefs)
+        episodeRadio.player.isMuted = true
+        episodeRadio.play(remote:(item,audioURL))
+        for _ in 0..<60 where episodeRadio.length == 0 {
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        episodeRadio.seek(5)
+        try await Task.sleep(for:.milliseconds(250))
+        episodeRadio.toggle()
+        precondition(prefs.dictionary(forKey:"playbackProgress")?["episode:" + item.id] != nil)
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         radio.player.isMuted = true
         radio.play(file:missing)

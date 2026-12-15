@@ -16,6 +16,7 @@ import AVFoundation
                     }
                     NSApp.activate(ignoringOtherApps:true)
                 }
+                .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in radio.checkpoint() }
         }.defaultSize(width:1080,height:760).windowStyle(.hiddenTitleBar)
         MenuBarExtra("Relay",systemImage:"waveform") {
             RelayMenu(r:radio,catalogue:catalogue,mini:mini)
