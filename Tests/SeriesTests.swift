@@ -1,7 +1,7 @@
 import Foundation
 
 @main struct SeriesTests {
-    static func main() throws {
+    @MainActor static func main() async throws {
         let playlist = ["#EXTINF:4,", "#EXTINF:8,", "#EXTINF:6,"]
         let middle = try Recorder.startPoint(playlist,offset:10)
         precondition(middle.index == -2 && middle.skip == 6)
@@ -24,6 +24,18 @@ import Foundation
         precondition(first.containerID == "abc" && first.seriesID == "bbc_radio_fourfm:abc")
         let second = airing("2","b",90)
         let rows = [airing("0","past",-30),first,second,airing("3","a",120),airing("4","c",90,"bbc_6music")]
+        let radio = Radio()
+        let days = Show.scheduleDays(around:now)
+        let cached = airing("cached","a",days[0].timeIntervalSince(now) + 3600)
+        let fresh = airing("fresh","b",days[2].timeIntervalSince(now) + 3600)
+        radio.shows = [cached,rows[4]]
+        await radio.load { _,day in
+            if day == days[0] { throw URLError(.timedOut) }
+            return day == days[2] ? [fresh] : []
+        }
+        precondition(radio.shows.map(\.pid) == ["cached","fresh"] && !radio.loading)
+        await radio.load { _,_ in throw URLError(.notConnectedToInternet) }
+        precondition(radio.shows.count == 2)
         var sub = Subscription(id:first.seriesID,title:first.title,service:first.service_id,since:now,limit:7)
         sub.update(rows,manual:[second],active:[],now:now)
         precondition(sub.pending.map(\.pid) == ["1"])

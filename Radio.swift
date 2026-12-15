@@ -165,15 +165,22 @@ struct Show: Codable, Identifiable {
         files = ((try? FileManager.default.contentsOfDirectory(at:Self.folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles)) ?? [])
             .filter { $0.pathExtension == "m4a" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
-    func load() async {
+    func load(fetch:(Station,Date) async throws -> [Show] = Show.schedule) async {
         let requested = station
         loading = true
-        var result = [String:Show]()
-        for day in Show.scheduleDays(around:Date()) {
-            let list = try? await Show.schedule(requested,day:day)
+        let days = Show.scheduleDays(around:Date())
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(identifier:"Europe/London")!
+        var cached = Dictionary(grouping:shows.filter { $0.service_id == requested.id }) {
+            calendar.startOfDay(for:$0.start)
+        }
+        for day in days {
+            let list = try? await fetch(requested,day)
             guard requested == station, !Task.isCancelled else { return }
-            for show in list ?? [] { result[show.id] = show }
-            shows = result.values.sorted { $0.start < $1.start }
+            if let list { cached[day] = list }
+            let rows = days.flatMap { cached[$0] ?? [] }
+            shows = Dictionary(rows.map { ($0.id,$0) },uniquingKeysWith:{ first,_ in first })
+                .values.sorted { $0.start < $1.start }
         }
         loading = false
     }
