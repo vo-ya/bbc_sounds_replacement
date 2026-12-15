@@ -128,10 +128,10 @@ struct Show: Codable, Identifiable {
     @Published var local: URL?
     @Published var files = [URL]()
     @Published var jobs = [Show]() {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(jobs),forKey:"queue") }
+        didSet { preferences.set(try? JSONEncoder().encode(jobs),forKey:"queue") }
     }
     @Published var subscriptions = [Subscription]() {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions") }
+        didSet { preferences.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions") }
     }
     @Published var active = Set<String>()
     let player = AVPlayer()
@@ -196,13 +196,30 @@ struct Show: Codable, Identifiable {
         }
         try? FileManager.default.createDirectory(at:Self.folder,withIntermediateDirectories:true)
         refresh()
-        if let data = UserDefaults.standard.data(forKey:"subscriptions"),
-           let stored = try? JSONDecoder().decode([Subscription].self,from:data) {
-            subscriptions = stored.filter { item in Station.all.contains { $0.id == item.service } }
+        let valid = Set(Station.all.map(\.id))
+        var queued = Set<String>()
+        jobs = restored(Show.self,key:"queue").filter {
+            valid.contains($0.service_id) && $0.end > $0.start && queued.insert($0.id).inserted
         }
-        if let data = UserDefaults.standard.data(forKey:"queue"),
-           let stored = try? JSONDecoder().decode([Show].self,from:data) {
-            jobs = stored.filter { show in Station.all.contains { $0.id == show.service_id } }
+        var seen = Set<String>()
+        subscriptions = restored(Subscription.self,key:"subscriptions").compactMap { stored in
+            guard valid.contains(stored.service), seen.insert(stored.id).inserted else { return nil }
+            var item = stored
+            item.pending = stored.pending.filter {
+                $0.service_id == stored.service && $0.seriesID == stored.id && $0.end > $0.start
+                    && queued.insert($0.id).inserted
+            }
+            return item
+        }
+    }
+
+    private func restored<T:Decodable>(_ type:T.Type,key:String) -> [T] {
+        guard let data = preferences.data(forKey:key),
+              let rows = try? JSONSerialization.jsonObject(with:data) as? [Any] else { return [] }
+        return rows.compactMap { row in
+            guard let object = row as? [String:Any],
+                  let bytes = try? JSONSerialization.data(withJSONObject:object) else { return nil }
+            return try? JSONDecoder().decode(type,from:bytes)
         }
     }
     func refresh() {

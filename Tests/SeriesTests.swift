@@ -99,6 +99,16 @@ import AVFoundation
         await radio.load { _,_ in throw URLError(.notConnectedToInternet) }
         precondition(radio.shows.count == 2)
         var sub = Subscription(id:first.seriesID,title:first.title,service:first.service_id,since:now,limit:7)
+        radio.jobs = [first,first,airing("bad","a",30,"unknown")]
+        let stored = String(decoding:prefs.data(forKey:"queue")!,as:UTF8.self)
+        prefs.set(Data(("[null,{}," + stored.dropFirst()).utf8),forKey:"queue")
+        sub.pending = [first,second,rows[4]]
+        radio.subscriptions = [sub,sub]
+        let recovered = Radio(preferences:prefs)
+        precondition(recovered.jobs.map(\.id) == [first.id])
+        precondition(recovered.queue.map(\.id) == [first.id,second.id])
+        precondition(recovered.subscriptions.count == 1)
+        sub.pending = []
         sub.update(rows,manual:[second],active:[],now:now)
         precondition(sub.pending.map(\.pid) == ["1"])
         sub = try JSONDecoder().decode(Subscription.self,from:JSONEncoder().encode(sub))
