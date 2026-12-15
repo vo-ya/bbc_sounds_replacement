@@ -131,6 +131,13 @@ Check(Radio.Delay(34) == "Live" && Radio.Delay(35).Contains("35 sec") && Radio.D
 var outage = Task.FromException<System.Collections.Generic.List<Show>>(new System.Net.Http.HttpRequestException());
 var available = Task.FromResult(schedule.ToList());
 Check((await Radio.CombineDays(outage, available, default)).SequenceEqual(schedule), "Partial schedule");
+var corrected = schedule[1] with { Title = "Corrected" };
+var partialGuide = await Radio.CombineDays(outage, Task.FromResult(new[] { corrected }.ToList()),
+    default, schedule, boundary.UtcDateTime.Date);
+Check(partialGuide.SequenceEqual(new[] { schedule[0], corrected }), "Reuse only the failed day");
+var emptyDay = Task.FromResult(new System.Collections.Generic.List<Show>());
+Check((await Radio.CombineDays(available, emptyDay, default, schedule, boundary.UtcDateTime.Date)).Length == 2,
+      "Empty day does not duplicate cached broadcasts");
 try { await Radio.CombineDays(outage, outage, default); throw new Exception("Outage ignored"); }
 catch (System.IO.InvalidDataException) { }
 try { await Radio.CombineDays(available, outage, new CancellationToken(true)); throw new Exception("Cancellation ignored"); }

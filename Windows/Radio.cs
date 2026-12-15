@@ -142,7 +142,7 @@ static class Radio
     public static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     static Radio() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("Relay/0.1 (BBC radio player)");
 
-    public static async Task<Show[]> Schedule(Station station, CancellationToken token)
+    public static async Task<Show[]> Schedule(Station station, CancellationToken token, Show[]? cached = null)
     {
         var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
         var day = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, london).Date;
@@ -151,11 +151,11 @@ static class Radio
             var url = $"https://rms.api.bbc.co.uk/v2/broadcasts?service={station.Id}&date={date:yyyy-MM-dd}&limit=100";
             return ParseSchedule(station, await Client.GetStringAsync(url, token));
         }
-        return await CombineDays(Fetch(day.AddDays(-1)), Fetch(day), token);
+        return await CombineDays(Fetch(day.AddDays(-1)), Fetch(day), token, cached, day);
     }
 
     internal static async Task<Show[]> CombineDays(Task<List<Show>> previous, Task<List<Show>> today,
-                                                   CancellationToken token)
+                                                   CancellationToken token, Show[]? cached = null, DateTime? day = null)
     {
         async Task<List<Show>?> Available(Task<List<Show>> request)
         {
@@ -168,8 +168,18 @@ static class Radio
         }
         var days = await Task.WhenAll(Available(previous), Available(today));
         token.ThrowIfCancellationRequested();
+        if (days.All(rows => rows is not { Count: > 0 })) throw new InvalidDataException("Schedule unavailable.");
+        if (cached != null && day.HasValue)
+        {
+            var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+            for (int i = 0; i < days.Length; i++)
+            {
+                if (days[i] is { Count: > 0 }) continue;
+                var missing = day.Value.AddDays(i - 1);
+                days[i] = cached.Where(s => TimeZoneInfo.ConvertTime(s.Start, london).Date == missing).ToList();
+            }
+        }
         var rows = days.OfType<List<Show>>().SelectMany(d => d).Distinct().OrderBy(s => s.Start).ToArray();
-        if (rows.Length == 0) throw new InvalidDataException("Schedule unavailable.");
         return rows;
     }
 

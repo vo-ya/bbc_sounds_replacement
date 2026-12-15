@@ -83,7 +83,7 @@ public partial class MainWindow : Window
         Hint.Text = "Loading schedule…";
         try
         {
-            var result = await Radio.Schedule(Current, token);
+            var result = await Radio.Schedule(Current, token, shows);
             if (token.IsCancellationRequested) return;
             shows = result;
             Hint.Text = "Double-click a programme to play from the start. Times are local.";
