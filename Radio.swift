@@ -462,9 +462,11 @@ extension Show.Programme {
             return try? JSONDecoder().decode(type,from:bytes)
         }
     }
+    @Published private(set) var recorderAvailable = false
     @Published private(set) var libraryError: String?
     private(set) var fileDetails = [URL:String]()
-    func refresh(in folder:URL = Radio.folder) {
+    func refresh(in folder:URL = Radio.folder, recorder:String? = Recorder.executable) {
+        recorderAvailable = recorder != nil
         let keys: Set<URLResourceKey> = [.isRegularFileKey,.fileSizeKey,.contentModificationDateKey]
         fileDetails.removeAll()
         let entries: [URL]

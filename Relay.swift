@@ -278,7 +278,15 @@ struct Home: View {
                 Button("Open in Finder ↗") { NSWorkspace.shared.open(Radio.folder) }.foregroundStyle(orange)
                     .disabled(r.libraryError != nil)
             }
-            Text("Keep Relay open and your Mac awake for scheduled shows.").foregroundStyle(.secondary)
+            if r.recorderAvailable {
+                Text("Keep Relay open and your Mac awake for scheduled shows.").foregroundStyle(.secondary)
+            } else {
+                VStack(alignment:.leading,spacing:5) {
+                    Label("Install FFmpeg before recording. Playback is available.",systemImage:"exclamationmark.triangle")
+                        .foregroundStyle(orange)
+                    Text("Run brew install ffmpeg with Homebrew, then refresh Recordings.").textSelection(.enabled)
+                }
+            }
             let failed = r.recordingScheduleFailures.intersection(r.recordingServices)
             if !failed.isEmpty {
                 let names = Station.all.filter { failed.contains($0.id) }.map(\.name).formatted()
@@ -424,6 +432,7 @@ extension Home {
             if subscribed {
                 Button("Manage in Recordings") { r.refresh(); r.library = true }
             } else {
+                if !r.recorderAvailable { Text("Install FFmpeg before recording. See Recordings for setup.") }
                 Text("Record future episodes on " + show.station.name)
                 Text("Keep Relay open and Mac awake. Only record where permitted.")
                 Text("Older automatic recordings move to Trash.")

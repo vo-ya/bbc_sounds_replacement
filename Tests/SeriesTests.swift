@@ -619,7 +619,10 @@ actor ScheduleProbe {
         precondition(radio.libraryError == nil && FileManager.default.fileExists(atPath:blocked.path))
         let news = folder.appendingPathComponent("News.M4A")
         try FileManager.default.setAttributes([.modificationDate:Date().addingTimeInterval(60)],ofItemAtPath:news.path)
-        radio.refresh(in:folder)
+        radio.refresh(in:folder,recorder:nil)
+        precondition(!radio.recorderAvailable && radio.files.count == 2)
+        radio.refresh(in:folder,recorder:"/opt/homebrew/bin/ffmpeg")
+        precondition(radio.recorderAvailable)
         radio.recordingQuery = "e"
         precondition(radio.matchingFiles.map(\.lastPathComponent) == ["News.M4A","Archive.m4a"])
         precondition(radio.fileDetails[radio.matchingFiles[0]]?.contains(" · ") == true)

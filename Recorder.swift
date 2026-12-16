@@ -2,6 +2,9 @@ import Foundation
 import AVFoundation
 
 enum Recorder {
+    static var executable: String? {
+        ["/opt/homebrew/bin/ffmpeg","/usr/local/bin/ffmpeg"].first(where:FileManager.default.isExecutableFile)
+    }
     static func failure(_ text:String) -> NSError {
         NSError(domain:"Relay",code:1,userInfo:[NSLocalizedDescriptionKey:text])
     }
@@ -44,7 +47,7 @@ enum Recorder {
             }
             return false
         }
-        guard let ffmpeg = ["/opt/homebrew/bin/ffmpeg","/usr/local/bin/ffmpeg"].first(where:FileManager.default.isExecutableFile) else {
+        guard let ffmpeg = executable else {
             throw failure("Install FFmpeg with Homebrew to record.")
         }
         let lines = try await playlist(show.station.url)
