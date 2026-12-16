@@ -383,6 +383,9 @@ extension Show.Programme {
         player.seek(to:CMTime(seconds:range.start.seconds + min(length,max(0,seconds)),preferredTimescale:600))
         if wantsPlay && player.timeControlStatus == .paused { player.play() }
     }
+    func playOrPause() {
+        if player.currentItem == nil { play(station) } else { toggle() }
+    }
     func toggle() {
         cancelStreamRequest()
         if wantsPlay { player.pause(); checkpoint() }

@@ -72,6 +72,8 @@ Choose a station in the sidebar and press **Listen live**. To catch the beginnin
 - **Find a show** matches words in any order across the programme title and episode subtitle. You can leave out accents.
 - **LIVE** returns to the current broadcast after rewinding. Use the timeline or the 30-second buttons to move through the stream.
 
+With Relay active, open **Playback** in the Mac menu bar or use **⌥⌘P** to play or pause, **⌥⌘←** and **⌥⌘→** to skip 30 seconds, and **⌥⌘L** to return to live radio.
+
 ## Menu bar mini player
 
 Click the waveform in the macOS menu bar to control Relay even when the main window is closed. The mini player shows the programme you’re listening to and its artwork when available. If nothing is playing, choose **Listen live** to start the selected station.

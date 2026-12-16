@@ -18,9 +18,30 @@ import AVFoundation
                 }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in radio.checkpoint() }
         }.defaultSize(width:1080,height:760).windowStyle(.hiddenTitleBar)
+        .commands { PlaybackCommands(r:radio) }
         MenuBarExtra("Relay",systemImage:"waveform") {
             RelayMenu(r:radio,catalogue:catalogue,mini:mini)
         }.menuBarExtraStyle(.window)
+    }
+}
+
+struct PlaybackCommands: Commands {
+    @ObservedObject var r: Radio
+    var body: some Commands {
+        CommandMenu("Playback") {
+            Button(r.wantsPlay ? "Pause" : "Play") { r.playOrPause() }
+                .keyboardShortcut("p",modifiers:[.command,.option])
+            // Keyboard equivalents can fire before AppKit refreshes the menu.
+            // Radio checks the available range when the command runs.
+            Button("Back 30 Seconds") { r.seek(r.position - 30) }
+                .keyboardShortcut(.leftArrow,modifiers:[.command,.option])
+            Button("Forward 30 Seconds") { r.seek(r.position + 30) }
+                .keyboardShortcut(.rightArrow,modifiers:[.command,.option])
+            Button("Go Live") {
+                if r.playing == nil { r.play(r.station) } else { r.returnToLive() }
+            }
+                .keyboardShortcut("l",modifiers:[.command,.option])
+        }
     }
 }
 
@@ -252,9 +273,9 @@ struct Home: View {
             }.frame(width:160,alignment:.leading)
             Button { r.seek(r.position-30) } label:{ Image(systemName:"gobackward.30").font(.title2) }
                 .accessibilityLabel("Back 30 seconds").disabled(r.length == 0)
-            Button {
-                if r.player.currentItem == nil { r.play(r.station) } else { r.toggle() }
-            } label:{ Image(systemName:r.wantsPlay ? "pause.circle.fill" : "play.circle.fill").font(.system(size:42)).foregroundStyle(orange) }
+            Button { r.playOrPause() } label:{
+                Image(systemName:r.wantsPlay ? "pause.circle.fill" : "play.circle.fill").font(.system(size:42)).foregroundStyle(orange)
+            }
                 .accessibilityLabel(r.wantsPlay ? "Pause" : "Play")
             Button { r.seek(r.position+30) } label:{ Image(systemName:"goforward.30").font(.title2) }
                 .accessibilityLabel("Forward 30 seconds").disabled(r.length == 0)

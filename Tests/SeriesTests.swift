@@ -200,11 +200,11 @@ actor ScheduleProbe {
         let start = speed.position
         try await Task.sleep(for:.milliseconds(600))
         precondition(speed.player.rate == 2 && speed.position - start > 0.9)
-        speed.toggle()
+        speed.playOrPause()
         speed.setPlaybackSpeed(0.75)
         speed.setPlaybackSpeed(0)
         precondition(speed.player.rate == 0 && speed.playbackSpeed == 0.75)
-        speed.toggle()
+        speed.playOrPause()
         precondition(speed.player.rate == 0.75)
         speed.play(remote:(item,audioURL))
         for _ in 0..<100 where speed.player.timeControlStatus != .playing {
