@@ -193,7 +193,6 @@ struct Show: Codable, Identifiable {
 
     func returnToLive() {
         guard playing != nil, length > 0 else { return }
-        pending = nil
         seek(length)
         if !wantsPlay { toggle() }
     }
@@ -331,8 +330,11 @@ struct Show: Codable, Identifiable {
     }
     func seek(_ seconds:Double) {
         guard let range else { return }
+        // A timeline gesture can arrive before the first resume or replay tick.
+        pending = nil
         resumeAt = nil
         player.seek(to:CMTime(seconds:range.start.seconds + min(length,max(0,seconds)),preferredTimescale:600))
+        if wantsPlay && player.timeControlStatus == .paused { player.play() }
     }
     func toggle() {
         cancelStreamRequest()
@@ -378,7 +380,7 @@ struct Show: Codable, Identifiable {
                 if length > 0 {
                     resumeAt = nil
                     if saved < length - 2 { seek(saved) }
-                    if wantsPlay { player.play() }
+                    else if wantsPlay { player.play() }
                 } else {
                     // Some streams publish a seekable range only after playback begins.
                     if wantsPlay && player.timeControlStatus == .paused { player.play() }
@@ -389,9 +391,7 @@ struct Show: Codable, Identifiable {
                 if target < 0 {
                     playbackFailed("The programme start is outside the available rewind window.")
                 } else {
-                    pending = nil
                     seek(target)
-                    if wantsPlay { player.play() }
                 }
             } else if !live && player.rate == 0 && length > 0 && position >= length-0.3 {
                 if wantsPlay { checkpoint() }

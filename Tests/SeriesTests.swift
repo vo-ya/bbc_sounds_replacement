@@ -119,6 +119,20 @@ actor ScheduleProbe {
         try await Task.sleep(for:.milliseconds(250))
         episodeRadio.toggle()
         precondition(prefs.dictionary(forKey:"playbackProgress")?["episode:" + item.id] != nil)
+        let scrubbing = Radio(preferences:prefs)
+        scrubbing.player.isMuted = true
+        for paused in [false,true] {
+            scrubbing.play(remote:(item,audioURL))
+            for _ in 0..<100 where scrubbing.length == 0 {
+                try await Task.sleep(for:.milliseconds(50))
+            }
+            if paused { scrubbing.toggle() }
+            scrubbing.seek(3.5)
+            scrubbing.tick()
+            try await Task.sleep(for:.milliseconds(250))
+            precondition(scrubbing.position >= 3.4 && scrubbing.position < 4.5)
+            precondition((scrubbing.player.rate > 0) == !paused, "Respect play intent when overriding resume")
+        }
         // Use a real seekable item with the live player's fallback broadcast clock.
         let replay = Radio(preferences:prefs)
         replay.player.isMuted = true
@@ -141,6 +155,12 @@ actor ScheduleProbe {
         try await Task.sleep(for:.milliseconds(250))
         precondition(replay.position >= 4.8 && replay.position < 6 && replay.player.rate > 0 && replay.message == nil)
         replay.toggle()
+        replay.pending = now.addingTimeInterval(-60)
+        replay.seek(2)
+        replay.tick(at:now)
+        try await Task.sleep(for:.milliseconds(200))
+        precondition(replay.pending == nil && replay.message == nil && replay.player.rate == 0)
+        precondition(abs(replay.position - 2) < 0.1)
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         radio.player.isMuted = true
         radio.play(file:missing)
