@@ -230,7 +230,10 @@ struct Home: View {
             HStack {
                 Text("Recordings").font(.largeTitle.bold())
                 Spacer()
+                Button { r.refresh() } label: { Image(systemName:"arrow.clockwise") }
+                    .accessibilityLabel("Refresh recordings").help("Refresh recordings")
                 Button("Open in Finder ↗") { NSWorkspace.shared.open(Radio.folder) }.foregroundStyle(orange)
+                    .disabled(r.libraryError != nil)
             }
             Text("Keep Relay open and your Mac awake for scheduled shows.").foregroundStyle(.secondary)
             let failed = r.recordingScheduleFailures.intersection(r.recordingServices)
@@ -264,7 +267,13 @@ struct Home: View {
                         }
                     }
                 }.padding(.vertical,10)
-                if r.matchingFiles.isEmpty {
+                if let error = r.libraryError {
+                    HStack {
+                        Label(error,systemImage:"exclamationmark.triangle").fixedSize(horizontal:false,vertical:true)
+                        Spacer()
+                        Button("Retry") { r.refresh() }.fontWeight(.bold)
+                    }.foregroundStyle(orange)
+                } else if r.matchingFiles.isEmpty {
                     Text(r.files.isEmpty ? "Saved programmes will appear here." : "No matching recordings.")
                         .foregroundStyle(.secondary).padding(20)
                 }

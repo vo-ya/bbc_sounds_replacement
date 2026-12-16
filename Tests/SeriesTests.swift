@@ -538,6 +538,15 @@ actor ScheduleProbe {
         for name in ["News.M4A","Archive.m4a",".partial.m4a","notes.txt"] {
             try Data([1]).write(to:folder.appendingPathComponent(name))
         }
+        let blocked = folder.appendingPathComponent("blocked")
+        try Data([42]).write(to:blocked)
+        radio.refresh(in:blocked)
+        precondition(radio.libraryError != nil)
+        let intact = try Data(contentsOf:blocked)
+        precondition(intact == Data([42]))
+        try FileManager.default.removeItem(at:blocked)
+        radio.refresh(in:blocked)
+        precondition(radio.libraryError == nil && FileManager.default.fileExists(atPath:blocked.path))
         let news = folder.appendingPathComponent("News.M4A")
         try FileManager.default.setAttributes([.modificationDate:Date().addingTimeInterval(60)],ofItemAtPath:news.path)
         radio.refresh(in:folder)

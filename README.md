@@ -120,7 +120,7 @@ The on-demand directory covers more stations than the live sidebar. The BBC sets
 
 ## Recordings
 
-**Keep Relay’s window open and your Mac awake** through the end of the broadcast. Relay cannot wake the Mac. Only record where permitted.
+**Keep Relay running and your Mac awake** through the end of the broadcast. You can close the main window and leave Relay in the menu bar. Relay cannot wake the Mac. Only record where permitted.
 
 | To record | Choose |
 | --- | --- |
@@ -129,6 +129,8 @@ The on-demand directory covers more stations than the live sidebar. The BBC sets
 | Future episodes of a show | **Record series** beside the programme, then choose a retention limit |
 
 Open **Recordings** to manage the queue, play completed files or reveal them in Finder. Relay saves M4A files in `~/Music/Relay` at roughly 145 MB per hour. The queue survives restarts. A missed start can still be recovered while it remains in the rewind window.
+
+Use the refresh button in **Recordings** after moving files in Finder. If Relay can’t open the folder, resolve the folder error and click **Retry**.
 
 Use **Find a recording** to filter saved programmes by filename. The queue and series subscriptions stay visible. Click the × beside the search field to clear it.
 

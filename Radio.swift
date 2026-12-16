@@ -354,7 +354,6 @@ extension Show.Programme {
             playbackTimer = Timer.publish(every:0.5,on:.main,in:.common).autoconnect()
                 .sink { [weak self] _ in self?.tick() }
         }
-        try? FileManager.default.createDirectory(at:Self.folder,withIntermediateDirectories:true)
         refresh()
         let valid = Set(Station.all.map(\.id))
         var queued = Set<String>()
@@ -406,13 +405,23 @@ extension Show.Programme {
             return try? JSONDecoder().decode(type,from:bytes)
         }
     }
+    @Published private(set) var libraryError: String?
     private(set) var fileDetails = [URL:String]()
     func refresh(in folder:URL = Radio.folder) {
         let keys: Set<URLResourceKey> = [.isRegularFileKey,.fileSizeKey,.contentModificationDateKey]
-        let entries = try? FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
         fileDetails.removeAll()
+        let entries: [URL]
+        do {
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+            entries = try FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
+            libraryError = nil
+        } catch {
+            libraryError = "Can’t open Music/Relay. " + error.localizedDescription
+            files = []
+            return
+        }
         var dates = [URL:Date]()
-        for url in entries ?? [] where url.pathExtension.lowercased() == "m4a" {
+        for url in entries where url.pathExtension.lowercased() == "m4a" {
             guard let file = try? url.resourceValues(forKeys:keys), file.isRegularFile == true,
                   let size = file.fileSize, size > 0 else { continue }
             dates[url] = file.contentModificationDate ?? .distantPast
