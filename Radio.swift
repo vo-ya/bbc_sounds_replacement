@@ -273,6 +273,10 @@ extension Show.Programme {
             player.isMuted = muted
         }
     }
+    func adjustVolume(up:Bool) {
+        let target = volume + (up ? 0.05 : -0.05)
+        volume = min(1,max(0,(target * 1000).rounded() / 1000))
+    }
     func toggleMute() {
         if volume == 0 {
             let previous = preferences.double(forKey:"audibleVolume")

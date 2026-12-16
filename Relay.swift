@@ -40,6 +40,13 @@ struct PlaybackCommands: Commands {
                 if r.playing == nil { r.play(r.station) } else { r.returnToLive() }
             }
                 .keyboardShortcut("l",modifiers:[.command,.option])
+            Divider()
+            Button("Volume Up") { r.adjustVolume(up:true) }
+                .keyboardShortcut(.upArrow,modifiers:[.command,.option])
+            Button("Volume Down") { r.adjustVolume(up:false) }
+                .keyboardShortcut(.downArrow,modifiers:[.command,.option])
+            Button(r.muted ? "Unmute Relay" : "Mute Relay") { r.toggleMute() }
+                .keyboardShortcut("u",modifiers:[.command,.option])
         }
     }
 }

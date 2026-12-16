@@ -137,6 +137,14 @@ actor ScheduleProbe {
         radio.openMainWindow(catalogue)
         precondition(radio.library && catalogue.section == .results)
         radio.library = false
+        radio.volume = 0.95
+        radio.adjustVolume(up:true)
+        radio.adjustVolume(up:true)
+        precondition(radio.volume == 1 && radio.player.volume == 1)
+        for _ in 0..<21 { radio.adjustVolume(up:false) }
+        precondition(radio.volume == 0 && radio.player.isMuted)
+        radio.toggleMute()
+        precondition(radio.volume == 0.05 && !radio.player.isMuted)
         radio.volume = 0.25
         radio.toggleMute()
         precondition(radio.player.isMuted && radio.player.volume == 0.25)
