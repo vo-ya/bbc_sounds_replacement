@@ -489,6 +489,16 @@ actor ScheduleProbe {
         precondition(scanner.recordingScheduleFailures.isEmpty)
         precondition(afterScan.jobs.map(\.start) == [revised.start,second.start,music.start], "Update scheduled times only")
         scanner.jobs = []
+        let missed = rows[0]
+        scanner.finish(missed,created:false,failure:"Disconnected")
+        precondition(scanner.failedRecordings.first?.reason == "Disconnected")
+        scanner.retryRecording(missed)
+        scanner.retryRecording(missed)
+        precondition(scanner.queue.map(\.id) == [missed.id] && scanner.failedRecordings.isEmpty)
+        scanner.finish(missed,created:false,failure:"Unavailable")
+        scanner.now = now.addingTimeInterval(21600)
+        scanner.retryRecording(missed)
+        precondition(scanner.jobs.isEmpty && scanner.failedRecordings.count == 1)
         let replacement = Show(pid:"replacement",service_id:first.service_id,start:now,end:second.end,
             programme:.init(id:"unrelated",ancestors:nil,titles:.init(primary:"Other",secondary:nil),
                             images:nil,synopses:nil))

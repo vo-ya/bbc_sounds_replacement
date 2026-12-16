@@ -243,6 +243,19 @@ struct Home: View {
                     .foregroundStyle(orange).fixedSize(horizontal:false,vertical:true)
             }
             ScrollView {
+                ForEach(r.failedRecordings) { failed in
+                    HStack {
+                        VStack(alignment:.leading,spacing:4) {
+                            Label(failed.job.title,systemImage:"exclamationmark.triangle").font(.headline).foregroundStyle(orange)
+                            Text(failed.job.start.formatted() + " · " + failed.reason).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if r.canRetry(failed.job) {
+                            Button("Retry") { r.retryRecording(failed.job) }.foregroundStyle(orange)
+                        }
+                        Button("Dismiss") { r.failedRecordings.removeAll { $0.id == failed.id } }
+                    }.padding(.bottom,12)
+                }
                 seriesList
                 ForEach(r.queue) { job in
                     HStack {

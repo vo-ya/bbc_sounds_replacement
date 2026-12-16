@@ -130,6 +130,8 @@ The on-demand directory covers more stations than the live sidebar. The BBC sets
 
 Open **Recordings** to manage the queue, play completed files or reveal them in Finder. Relay saves M4A files in `~/Music/Relay` at roughly 145 MB per hour. The queue survives restarts. A missed start can still be recovered while it remains in the rewind window.
 
+If a save fails, **Recordings** keeps the error until you dismiss it or quit. Choose **Retry** while the start is still available to schedule a one-off save.
+
 Use the refresh button in **Recordings** after moving files in Finder. If Relay can’t open the folder, resolve the folder error and click **Retry**.
 
 Use **Find a recording** to filter saved programmes by filename. The queue and series subscriptions stay visible. Click the × beside the search field to clear it.

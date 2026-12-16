@@ -154,12 +154,22 @@ extension Radio {
         }
         if !Task.isCancelled { recordingScheduleFailures = failures }
     }
-    func finish(_ job:Show, created:Bool, success:Bool) {
+    func canRetry(_ job:Show) -> Bool {
+        job.start > now.addingTimeInterval(-21480) && !active.contains(job.id) && !queue.contains { $0.id == job.id }
+    }
+    func retryRecording(_ job:Show) {
+        guard canRetry(job), failedRecordings.contains(where:{ $0.id == job.id }) else { return }
+        failedRecordings.removeAll { $0.id == job.id }
+        jobs.append(job)
+    }
+    func finish(_ job:Show, created:Bool, failure:String? = nil) {
+        failedRecordings.removeAll { $0.id == job.id }
+        if let failure { failedRecordings.insert(.init(job:job,reason:failure),at:0) }
         if let index = subscriptions.firstIndex(where: { $0.id == job.seriesID }) {
             var item = subscriptions[index]
             let automatic = item.pending.contains { $0.id == job.id }
             item.pending.removeAll { $0.id == job.id }
-            if success { item.seen.insert(job.episodeID) }
+            if failure == nil { item.seen.insert(job.episodeID) }
             else { item.skipped.insert(job.id) }
             if automatic && created, let copy = Subscription.Copy(job.file,start:job.start) {
                 item.copies.append(copy)

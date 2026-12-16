@@ -249,6 +249,12 @@ extension Show.Programme {
     @Published var subscriptions = [Subscription]() {
         didSet { preferences.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions") }
     }
+    struct RecordingFailure: Identifiable {
+        let job: Show
+        let reason: String
+        var id: String { job.id }
+    }
+    @Published var failedRecordings = [RecordingFailure]()
     @Published var active = Set<String>()
     @Published var recordingScheduleFailures = Set<String>()
     let player = AVPlayer()
@@ -618,10 +624,10 @@ extension Show.Programme {
             Task {
                 do {
                     let created = try await Recorder.save(job)
-                    finish(job,created:created,success:true)
+                    finish(job,created:created)
                 } catch {
                     message = "\(job.title) — \(error.localizedDescription)"
-                    finish(job,created:false,success:false)
+                    finish(job,created:false,failure:error.localizedDescription)
                 }
             }
         }
