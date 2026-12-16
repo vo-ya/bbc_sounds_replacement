@@ -84,6 +84,9 @@ struct Home: View {
         }.background(ink).tint(orange).buttonStyle(.plain)
         .onAppear { r.openMainWindow(catalogue) }
         .sheet(item:$r.details) { show in programmeDetails(show) }
+        .task(id:r.missingPlaybackDay) {
+            if let day = r.missingPlaybackDay { await r.loadPlaybackDay(day.station,date:day.day) }
+        }
         .task(id:r.station) {
             while !Task.isCancelled {
                 await r.load()

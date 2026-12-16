@@ -125,6 +125,17 @@ actor ScheduleProbe {
         precondition(Radio(preferences:prefs).stationChoices == radio.stationChoices)
         radio.togglePin(pin)
         precondition(radio.stationChoices == Station.all)
+        let dayStart = Show.scheduleDays(around:rows[0].start)[0]
+        let yesterday = airing("night","night",dayStart.timeIntervalSince(now) - 1800)
+        await radio.loadPlaybackDay(Station.all[0],date:yesterday.start) { _,_ in [yesterday] }
+        precondition(radio.programme(at:yesterday.start)?.id == yesterday.id)
+        precondition(radio.programme(at:now)?.id == rows[0].id)
+        await radio.loadPlaybackDay(Station.all[0],date:now) { _,_ in
+            radio.playing = Station.all[1]
+            return []
+        }
+        radio.playing = Station.all[0]
+        precondition(radio.programme(at:now)?.id == rows[0].id)
         radio.pending = now.addingTimeInterval(-3600)
         precondition(radio.programme(at:radio.listeningDate) == nil)
         radio.pending = nil

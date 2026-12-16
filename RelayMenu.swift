@@ -129,9 +129,8 @@ struct RelayMenu: View {
         .environment(\.colorScheme,.dark)
         .task(id:imageURL) { await artworkLoader.load(imageURL) }
         .onDisappear { r.drag = nil }
-        .task(id:show == nil && loaded ? r.playing : nil) {
-            guard loaded, let playing = r.playing, show == nil else { return }
-            await r.loadPlaybackDay(playing,date:date)
+        .task(id:r.missingPlaybackDay) {
+            if let day = r.missingPlaybackDay { await r.loadPlaybackDay(day.station,date:day.day) }
         }
     }
 

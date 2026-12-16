@@ -313,7 +313,7 @@ extension Show.Programme {
     @Published var wantsPlay = false
     private var terminationObserver: AnyCancellable?
     private var playbackTimer: AnyCancellable?
-    private var playbackShows = [Show]()
+    @Published private var playbackShows = [Show]()
 
     func programme(at date:Date) -> Show? {
         guard let playing else { return nil }
@@ -323,10 +323,25 @@ extension Show.Programme {
         return shows.first(where:matches) ?? playbackShows.first(where:matches)
     }
 
-    func loadPlaybackDay(_ station:Station, date:Date) async {
-        guard let list = try? await Show.schedule(station,day:date),
+    struct PlaybackDay: Equatable {
+        let station: Station
+        let day: Date
+    }
+    var missingPlaybackDay: PlaybackDay? {
+        guard let playing, programme(at:listeningDate) == nil,
+              playing != station || !loading else { return nil }
+        return PlaybackDay(station:playing,day:Show.scheduleDays(around:listeningDate)[0])
+    }
+    func loadPlaybackDay(_ station:Station, date:Date,
+                         fetch:(Station,Date) async throws -> [Show] = { try await Show.schedule($0,day:$1) }) async {
+        guard let list = try? await fetch(station,date),
               !Task.isCancelled, playing == station else { return }
-        playbackShows = list
+        let days = Show.scheduleDays(around:date)
+        let oldest = now.addingTimeInterval(-86400)
+        let cached = playbackShows.filter {
+            $0.end > oldest && ($0.start < days[0] || $0.start >= days[2])
+        }
+        playbackShows = list + cached
     }
 
     func returnToLive() {
