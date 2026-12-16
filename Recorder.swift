@@ -35,7 +35,15 @@ enum Recorder {
     }
 
     @discardableResult static func save(_ show:Show) async throws -> Bool {
-        if FileManager.default.fileExists(atPath:show.file.path) { return false }
+        let seconds = show.end.timeIntervalSince(show.start)
+        if FileManager.default.fileExists(atPath:show.file.path) {
+            guard (try? show.file.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile) == true,
+                  let duration = try? await AVURLAsset(url:show.file).load(.duration).seconds,
+                  duration.isFinite, duration > 0, duration >= seconds - 1 else {
+                throw failure("The existing item in Music/Relay is not a complete recording. Move it aside before retrying.")
+            }
+            return false
+        }
         guard let ffmpeg = ["/opt/homebrew/bin/ffmpeg","/usr/local/bin/ffmpeg"].first(where:FileManager.default.isExecutableFile) else {
             throw failure("Install FFmpeg with Homebrew to record.")
         }
@@ -47,7 +55,6 @@ enum Recorder {
               let first = iso.date(from:String(stamp.dropFirst(prefix.count))) ?? ISO8601DateFormatter().date(from:String(stamp.dropFirst(prefix.count))) else { throw failure("Invalid broadcast timestamp.") }
         guard show.start >= first else { throw failure("The start is outside the available rewind window.") }
         let point = try startPoint(lines, offset:show.start.timeIntervalSince(first))
-        let seconds = show.end.timeIntervalSince(show.start)
         let tmp = show.file.deletingLastPathComponent().appendingPathComponent(".\(UUID()).m4a")
         defer { try? FileManager.default.removeItem(at:tmp) }
         let process = Process()

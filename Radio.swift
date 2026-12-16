@@ -363,9 +363,11 @@ extension Show.Programme {
         files = Self.recordings(in:Self.folder)
     }
     static func recordings(in folder:URL) -> [URL] {
-        let entries = try? FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.isRegularFileKey],options:.skipsHiddenFiles)
+        let keys: Set<URLResourceKey> = [.isRegularFileKey,.fileSizeKey]
+        let entries = try? FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
         return (entries ?? []).filter {
-            $0.pathExtension.lowercased() == "m4a" && (try? $0.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile) == true
+            guard $0.pathExtension.lowercased() == "m4a", let file = try? $0.resourceValues(forKeys:keys) else { return false }
+            return file.isRegularFile == true && (file.fileSize ?? 0) > 0
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
     private var guideRequest = UUID()

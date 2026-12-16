@@ -27,6 +27,8 @@ import Foundation
         let test = Show(pid:UUID().uuidString,service_id:r.station.id,start:date,end:date.addingTimeInterval(12),programme:current.programme)
         try await Recorder.save(test)
         defer { try? FileManager.default.removeItem(at:test.file) }
+        let duplicate = try await Recorder.save(test)
+        precondition(!duplicate)
         r.play(file:test.file)
         try await Task.sleep(for:.seconds(3))
         print("Saved",r.length,r.position,r.player.rate)

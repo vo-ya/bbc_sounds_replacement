@@ -77,6 +77,21 @@ actor ScheduleProbe {
 #if RELAY_TESTS
         precondition(first.file.deletingLastPathComponent().standardizedFileURL == Radio.folder.standardizedFileURL)
         try Data().write(to:first.file)
+        do {
+            _ = try await Recorder.save(first)
+            preconditionFailure("An empty file is not a saved broadcast")
+        } catch { precondition(error.localizedDescription.contains("existing")) }
+        precondition(FileManager.default.fileExists(atPath:first.file.path))
+        radio.refresh()
+        precondition(!radio.files.contains { $0.standardizedFileURL == first.file.standardizedFileURL })
+        try FileManager.default.removeItem(at:first.file)
+        try FileManager.default.createDirectory(at:first.file,withIntermediateDirectories:false)
+        do {
+            _ = try await Recorder.save(first)
+            preconditionFailure("An audio-named directory must not count as a recording")
+        } catch { precondition(error.localizedDescription.contains("existing")) }
+        try FileManager.default.removeItem(at:first.file)
+        try Data([1]).write(to:first.file)
         radio.refresh()
         precondition(radio.files.contains { $0.standardizedFileURL == first.file.standardizedFileURL })
         try FileManager.default.removeItem(at:first.file)
@@ -471,7 +486,7 @@ actor ScheduleProbe {
         defer { try? FileManager.default.removeItem(at:folder) }
         try FileManager.default.createDirectory(at:folder.appendingPathComponent("Folder.m4a"),withIntermediateDirectories:false)
         for name in ["News.M4A","Archive.m4a",".partial.m4a","notes.txt"] {
-            try Data().write(to:folder.appendingPathComponent(name))
+            try Data([1]).write(to:folder.appendingPathComponent(name))
         }
         precondition(Radio.recordings(in:folder).map(\.lastPathComponent) == ["Archive.m4a","News.M4A"])
         precondition(Show.recordingName(title:"News",pid:"abc") == "News - abc.m4a")
