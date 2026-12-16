@@ -233,6 +233,7 @@ extension Show.Programme {
         didSet { preferences.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions") }
     }
     @Published var active = Set<String>()
+    @Published var recordingScheduleFailures = Set<String>()
     let player = AVPlayer()
     private let preferences: UserDefaults
     static let playbackSpeeds: [Float] = [0.75,1,1.25,1.5,1.75,2]

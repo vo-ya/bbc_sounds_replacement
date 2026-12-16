@@ -230,6 +230,12 @@ struct Home: View {
                 Button("Open in Finder ↗") { NSWorkspace.shared.open(Radio.folder) }.foregroundStyle(orange)
             }
             Text("Keep Relay open and your Mac awake for scheduled shows.").foregroundStyle(.secondary)
+            let failed = r.recordingScheduleFailures.intersection(r.recordingServices)
+            if !failed.isEmpty {
+                let names = Station.all.filter { failed.contains($0.id) }.map(\.name).formatted()
+                Label("Couldn’t check all broadcasts for \(names). Relay will retry automatically.",systemImage:"exclamationmark.triangle")
+                    .foregroundStyle(orange).fixedSize(horizontal:false,vertical:true)
+            }
             ScrollView {
                 seriesList
                 ForEach(r.queue) { job in

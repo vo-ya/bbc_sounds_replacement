@@ -419,6 +419,9 @@ actor ScheduleProbe {
             return day == days[0] ? [revised,activeChange] : []
         }
         let afterScan = Radio(preferences:prefs)
+        precondition(scanner.recordingScheduleFailures == [music.service_id])
+        await scanner.scan { _,_ in [] }
+        precondition(scanner.recordingScheduleFailures.isEmpty)
         precondition(afterScan.jobs.map(\.start) == [revised.start,second.start,music.start], "Update scheduled times only")
         scanner.jobs = []
         let replacement = Show(pid:"replacement",service_id:first.service_id,start:now,end:second.end,
