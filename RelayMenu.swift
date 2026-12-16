@@ -62,10 +62,10 @@ struct RelayMenu: View {
     @Environment(\.openWindow) private var openWindow
 
     private var loaded: Bool { r.player.currentItem != nil }
-    private var station: Station? { loaded ? r.playing : r.waitingForEpisode ? nil : r.station }
+    private var station: Station? { loaded ? r.playing : r.waitingForEpisode || r.retry != nil ? nil : r.station }
     private var episode: Listing? { loaded ? r.episode : r.requestedEpisode }
     private var date: Date { r.listeningDate }
-    private var show: Show? { loaded ? r.programme(at:date) : r.waitingForEpisode ? nil : r.current }
+    private var show: Show? { loaded ? r.programme(at:date) : r.waitingForEpisode || r.retry != nil ? nil : r.current }
     private var imageURL: URL? { episode?.image ?? show?.image }
     private var cover: (url:URL,image:NSImage,color:Color)? {
         artworkLoader.cover.flatMap { $0.url == imageURL ? $0 : nil }
@@ -74,16 +74,17 @@ struct RelayMenu: View {
     private var animating: Bool { loaded && r.wantsPlay && r.player.timeControlStatus == .playing }
     private var title: String {
         return episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
-            ?? show?.title ?? "Live radio"
+            ?? show?.title ?? r.retry?.title ?? "Live radio"
     }
     private var source: String {
         if let station { return "BBC " + station.name }
         if let episode {
             return episode.titles.primary == episode.title ? episode.network?.short_title ?? "On demand" : episode.titles.primary
         }
-        return "Recording"
+        return r.retry?.source ?? "Recording"
     }
     private var status: String {
+        if r.retry != nil { return "Playback failed" }
         if !loaded { return r.resolving == nil ? "Ready to listen" : "Loading episode…" }
         if !r.wantsPlay { return "Paused" }
         if r.player.timeControlStatus != .playing { return "Buffering…" }
@@ -108,7 +109,7 @@ struct RelayMenu: View {
                 }
             } else {
                 Button { r.playOrPause() } label: {
-                    Label(r.waitingForEpisode ? r.transportLabel : "Listen live",systemImage:r.waitingForEpisode ? "xmark" : "play.fill").font(.headline)
+                    Label(r.waitingForEpisode || r.retry != nil ? r.transportLabel : "Listen live",systemImage:r.waitingForEpisode ? "xmark" : "play.fill").font(.headline)
                         .frame(maxWidth:.infinity).padding(.vertical,9)
                         .background(orange,in:Capsule()).foregroundStyle(.black)
                 }

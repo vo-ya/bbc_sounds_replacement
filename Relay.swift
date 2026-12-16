@@ -418,14 +418,14 @@ struct Home: View {
     var player: some View {
         let show = r.programme(at:r.listeningDate)
         let title = r.episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
-            ?? show?.title ?? r.playing?.name ?? r.requestedEpisode?.title ?? "Ready to listen"
+            ?? show?.title ?? r.playing?.name ?? r.requestedEpisode?.title ?? r.retry?.title ?? "Ready to listen"
         return HStack(spacing:18) {
             VStack(alignment:.leading,spacing:4) {
                 if show != nil, let station = r.playing {
                     Text("BBC " + station.name).font(.caption).foregroundStyle(orange)
                 }
                 Text(title).font(.headline).lineLimit(1).help(title)
-                Text(r.waitingForEpisode ? "Loading episode…" : r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
+                Text(r.waitingForEpisode ? "Loading episode…" : r.retry != nil ? "Retry playback" : r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
             }.frame(width:160,alignment:.leading)
             Button { r.seek(r.position-30) } label:{ Image(systemName:"gobackward.30").font(.title2) }
                 .accessibilityLabel("Back 30 seconds").disabled(r.length == 0)

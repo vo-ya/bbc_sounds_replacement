@@ -171,6 +171,7 @@ extension Show.Programme {
     @Published var station = Station.all[0] {
         didSet {
             guard oldValue != station else { return }
+            retry = nil
             if playing == oldValue && !shows.isEmpty { playbackShows = shows }
             shows = []
             query = ""
@@ -206,7 +207,16 @@ extension Show.Programme {
     @Published private(set) var requestedEpisode: Listing?
     var resolving: String? { requestedEpisode?.id }
     var waitingForEpisode: Bool { requestedEpisode != nil && player.currentItem == nil }
-    var transportLabel: String { waitingForEpisode ? "Cancel loading" : wantsPlay ? "Pause" : "Play" }
+    struct PlaybackRetry {
+        let title, source: String
+        let start: @MainActor (Radio) -> Void
+    }
+    @Published private(set) var retry: PlaybackRetry?
+    var transportLabel: String {
+        if waitingForEpisode { return "Cancel loading" }
+        if retry != nil { return "Retry playback" }
+        return wantsPlay ? "Pause" : "Play"
+    }
     private(set) var streamRequest: Task<Void,Never>?
     var live: Bool { local == nil && episode == nil }
     private(set) var episodeContainer: String?
@@ -237,6 +247,7 @@ extension Show.Programme {
         let cancelOnly = resolving == item.id
         cancelStreamRequest()
         if cancelOnly { return }
+        retry = nil
         requestedEpisode = item
         streamRequest = Task {
             do {
@@ -252,6 +263,11 @@ extension Show.Programme {
             } catch {
                 if !Task.isCancelled {
                     requestedEpisode = nil
+                    if player.currentItem == nil {
+                        retry = PlaybackRetry(title:item.title,source:"On demand") { radio in
+                            radio.listen(item,container:container,fromBeginning:fromBeginning,then:remaining,resolve:resolve)
+                        }
+                    }
                     let reason = switch (error as? URLError)?.code {
                     case .notConnectedToInternet, .networkConnectionLost: "Check your internet connection and try again."
                     case .timedOut: "The BBC took too long to respond. Try again."
@@ -609,6 +625,7 @@ extension Show.Programme {
     func play(_ station:Station? = nil, from date:Date? = nil, file:URL? = nil,
               remote:(Listing,URL)? = nil, fromBeginning:Bool = false) {
         guard let url = remote?.1 ?? file ?? station?.url else { return }
+        retry = nil
         checkpoint()
         cancelStreamRequest()
         stopAfterCurrent()
@@ -644,6 +661,7 @@ extension Show.Programme {
     }
     func playOrPause() {
         if waitingForEpisode { cancelStreamRequest(); return }
+        if let retry { message = nil; retry.start(self); return }
         if player.currentItem == nil { play(station) } else { toggle() }
     }
     func toggle() {
@@ -668,6 +686,16 @@ extension Show.Programme {
     }
 
     private func playbackFailed(_ reason:String) {
+        if requestedEpisode == nil {
+            if let local {
+                retry = PlaybackRetry(title:local.deletingPathExtension().lastPathComponent,source:"Recording") { $0.play(file:local) }
+            } else if let episode {
+                let series = episodeContainer
+                retry = PlaybackRetry(title:episode.title,source:"On demand") { $0.listen(episode,container:series) }
+            } else if let playing {
+                retry = PlaybackRetry(title:playing.name,source:"Live radio") { $0.play(playing) }
+            }
+        }
         stopAfterCurrent()
         message = reason
         sleepProgrammeEnd = nil

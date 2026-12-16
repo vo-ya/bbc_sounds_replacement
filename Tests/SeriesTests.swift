@@ -436,6 +436,23 @@ actor ScheduleProbe {
         radio.tick()
         precondition(radio.player.currentItem == nil && radio.local == nil && radio.drag == nil)
         precondition(!radio.wantsPlay && radio.message != nil)
+        radio.playOrPause()
+        precondition(radio.local == missing && radio.playing == nil)
+        radio.player.pause()
+        let retryPlayer = Radio(preferences:prefs)
+        retryPlayer.player.isMuted = true
+        var tries = 0
+        retryPlayer.listen(item,container:"series") { _ in
+            tries += 1
+            if tries == 1 { throw URLError(.timedOut) }
+            return audioURL
+        }
+        await retryPlayer.streamRequest?.value
+        precondition(retryPlayer.transportLabel == "Retry playback")
+        retryPlayer.playOrPause()
+        await retryPlayer.streamRequest?.value
+        precondition(tries == 2 && retryPlayer.message == nil && retryPlayer.episode?.id == item.id && retryPlayer.episodeContainer == "series")
+        retryPlayer.player.pause()
         let speed = Radio(preferences:prefs)
         speed.player.isMuted = true
         speed.setPlaybackSpeed(1.5)
