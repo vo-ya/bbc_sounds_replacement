@@ -213,10 +213,17 @@ extension Show.Programme {
         didSet {
             player.volume = Float(volume)
             preferences.set(volume,forKey:"relayVolume")
-            if muted && volume > 0 { toggleMute() }
+            if volume == 0 && oldValue > 0 { preferences.set(oldValue,forKey:"audibleVolume") }
+            muted = volume == 0
+            player.isMuted = muted
         }
     }
     func toggleMute() {
+        if volume == 0 {
+            let previous = preferences.double(forKey:"audibleVolume")
+            volume = previous > 0 && previous <= 1 ? previous : 0.5
+            return
+        }
         muted.toggle()
         player.isMuted = muted
     }
@@ -274,8 +281,10 @@ extension Show.Programme {
         let speed = preferences.float(forKey:"playbackSpeed")
         if Self.playbackSpeeds.contains(speed) { playbackSpeed = speed }
         if let saved = preferences.object(forKey:"relayVolume") as? Double {
-            volume = min(1,max(0,saved))
+            _volume = Published(initialValue:min(1,max(0,saved)))
             player.volume = Float(volume)
+            muted = volume == 0
+            player.isMuted = muted
         }
         // Playback continues when the main window is closed.
         if automaticUpdates {

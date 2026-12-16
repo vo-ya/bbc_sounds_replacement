@@ -76,6 +76,14 @@ actor ScheduleProbe {
         radio.toggleMute()
         precondition(!radio.player.isMuted && radio.player.volume == 0.25)
         precondition(Radio(preferences:prefs).player.volume == 0.25)
+        radio.volume = 0
+        precondition(radio.muted && radio.player.isMuted)
+        let silent = Radio(preferences:prefs)
+        precondition(silent.muted && silent.player.volume == 0)
+        silent.toggleMute()
+        precondition(!silent.muted && !silent.player.isMuted && silent.volume == 0.25)
+        radio.volume = 0.5
+        precondition(!radio.muted && radio.player.volume == 0.5)
         let item = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"News"}}"#.utf8))
         radio.listen(item)
         precondition(radio.resolving == item.id)
