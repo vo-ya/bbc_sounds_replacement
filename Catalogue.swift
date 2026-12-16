@@ -330,13 +330,16 @@ enum BBC {
         return DecodedRow.unique(rows,name:name)
     }
 
+    private var directoryRequest = UUID()
     func directory(loader:() async throws -> BBC.Directory = BBC.networks) async {
         guard networks.isEmpty else { return }
+        let key = UUID()
+        directoryRequest = key
         directoryError = false
-        do {
-            networks = try await loader().data
-            directoryError = networks.isEmpty
-        } catch { directoryError = true }
+        let result = try? await loader()
+        guard !Task.isCancelled, directoryRequest == key else { return }
+        networks = result?.data ?? []
+        directoryError = networks.isEmpty
     }
 
     func toggle(_ station:BBC.Channel) {

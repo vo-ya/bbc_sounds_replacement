@@ -30,12 +30,19 @@ extension Home {
                     Button { catalogue.backToResults() } label: { Label("Results",systemImage:"chevron.left") }
                 }
                 Spacer()
-                Menu("Stations") {
-                    ForEach(catalogue.networks) { network in
-                        Button(network.short_title) { catalogue.open(("network:" + network.id,network.short_title)) }
+                Group {
+                    if catalogue.directoryError {
+                        Button { Task { await catalogue.directory() } } label: {
+                            Label("Retry stations",systemImage:"arrow.clockwise")
+                        }.foregroundStyle(orange).help("Station directory unavailable. Try again.")
+                    } else {
+                        Menu("Stations") {
+                            ForEach(catalogue.networks) { network in
+                                Button(network.short_title) { catalogue.open(("network:" + network.id,network.short_title)) }
+                            }
+                        }.fixedSize().disabled(catalogue.networks.isEmpty)
                     }
-                }.fixedSize().disabled(catalogue.networks.isEmpty)
-                .task { await catalogue.directory() }
+                }
                 if catalogue.section == .results {
                     if catalogue.busy {
                         Button("Cancel") { catalogue.cancelLoad() }.foregroundStyle(orange)
@@ -93,6 +100,7 @@ extension Home {
             case .results: catalogueResults
             }
         }.padding(26).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+            .task { await catalogue.directory() }
     }
 
     var catalogueResults: some View {

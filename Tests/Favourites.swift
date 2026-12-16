@@ -37,7 +37,11 @@ actor SampleLoader {
         let picker = Catalogue(defaults:defaults)
         await picker.directory { unusable }
         precondition(picker.directoryError)
+        picker.section = .saved
+        await picker.directory { throw URLError(.timedOut) }
+        precondition(picker.directoryError && picker.section == .saved)
         await picker.directory { directory }
+        precondition(picker.section == .saved)
         precondition(!picker.directoryError && picker.networks.count == 2)
         let media = try JSONDecoder().decode(BBC.Selection.self,from:Data(#"""
         {"media":[null,{"kind":"video","connection":[{"transferFormat":"hls","href":"https://example.org/video"}]},
