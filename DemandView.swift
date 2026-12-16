@@ -313,8 +313,13 @@ extension Home {
                                 followButton(show.id,show.title)
                             }
                             if catalogue.followingErrors.contains(show.id) {
-                                Text(catalogue.latest[show.id] == nil ? "Couldn’t update this show. Try Refresh." :
-                                    "Couldn’t update. Showing the last known episode.").foregroundStyle(orange)
+                                HStack {
+                                    Text(catalogue.latest[show.id] == nil ? "Couldn’t update this show." :
+                                        "Couldn’t update. Showing the last known episode.")
+                                    Button("Retry") { Task { await catalogue.refreshShows(only:show.id) } }
+                                        .fontWeight(.bold).disabled(catalogue.refreshing)
+                                        .accessibilityLabel("Retry " + show.title)
+                                }.foregroundStyle(orange)
                             } else if catalogue.latest[show.id] == nil {
                                 Text(catalogue.refreshing ? "Checking for episodes…" : "No episodes available.").foregroundStyle(.secondary)
                             }

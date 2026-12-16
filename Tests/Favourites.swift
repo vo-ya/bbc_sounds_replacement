@@ -311,8 +311,20 @@ actor SampleLoader {
         precondition(Catalogue(defaults:defaults).latest.isEmpty)
         library.toggleShow("show",title:"Test series")
         precondition(Catalogue(defaults:defaults).followed.isEmpty && library.home == .stations)
-        let probe = RefreshProbe()
         for i in 0..<8 { library.toggleShow(String(i),title:String(i)) }
+        await library.refreshShows { _ in BBC.Page(total:1,data:[more]) }
+        await library.refreshShows { _ in throw URLError(.timedOut) }
+        let single = RefreshProbe()
+        let retryID = library.followed[0].id
+        await library.refreshShows(only:retryID) { id in
+            precondition(id == retryID)
+            _ = try await single.load()
+            return BBC.Page(total:1,data:[item])
+        }
+        let retryCount = await single.calls
+        precondition(retryCount == 1 && library.followingErrors.count == 7 && !library.followingErrors.contains(retryID))
+        precondition(library.latest[retryID]?.id == item.id && library.latest["1"]?.id == more.id)
+        let probe = RefreshProbe()
         await library.refreshShows { _ in try await probe.load() }
         let peak = await probe.peak
         let count = await probe.calls

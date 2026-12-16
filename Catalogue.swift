@@ -261,9 +261,11 @@ enum BBC {
     private func saveLatest() {
         defaults.set(try? JSONEncoder().encode(latest),forKey:"latestFollowedEpisodes")
     }
-    func refreshShows(loader:@escaping @Sendable (String) async throws -> BBC.Page = {
+    func refreshShows(only showID:String? = nil, loader:@escaping @Sendable (String) async throws -> BBC.Page = {
         try await BBC.episodes($0,offset:0)
     }) async {
+        let ids = followed.map(\.id).filter { showID == nil || $0 == showID }
+        if showID != nil && (refreshing || ids.isEmpty) { return }
         let key = UUID()
         refreshID = key
         refreshing = true
@@ -273,7 +275,7 @@ enum BBC {
                 saveLatest()
             }
         }
-        var pending = followed.map(\.id).makeIterator()
+        var pending = ids.makeIterator()
         await withTaskGroup(of:(String,BBC.Page?).self) { group in
             func enqueue() {
                 if let id = pending.next() {
