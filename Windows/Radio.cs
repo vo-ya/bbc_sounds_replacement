@@ -303,7 +303,8 @@ static class Radio
 
 // Feed consecutive MPEG-TS segments to VLC. Keep the buffer bounded even when paused.
 class Broadcast(Station station, List<Segment> parts, int index,
-                Func<Uri, CancellationToken, Task<byte[]>>? fetch = null)
+                Func<Uri, CancellationToken, Task<byte[]>>? fetch = null,
+                Func<Station, CancellationToken, Task<List<Segment>>>? reload = null)
 {
     public async Task<byte[]> Next(CancellationToken token)
     {
@@ -312,24 +313,35 @@ class Broadcast(Station station, List<Segment> parts, int index,
             var last = parts[^1].Start;
             for (int attempt = 0; ; attempt++)
             {
-                parts = await Radio.Load(station, token);
-                index = parts.FindIndex(s => s.Start > last);
-                if (index >= 0) break;
+                var updated = await Retry(() => (reload ?? Radio.Load)(station, token), token);
+                int next = updated.FindIndex(s => s.Start > last);
+                if (next >= 0)
+                {
+                    parts = updated;
+                    index = next;
+                    break;
+                }
                 if (attempt >= 10) throw new IOException("Stream stopped updating.");
                 await Task.Delay(1500, token);
             }
         }
         var url = parts[index].Url;
+        var audio = await Retry(async () =>
+        {
+            var bytes = await (fetch ?? Radio.Client.GetByteArrayAsync)(url, token);
+            if (bytes.Length == 0) throw new HttpRequestException("Empty audio segment.");
+            return bytes;
+        }, token);
+        index++;
+        return audio;
+    }
+
+    static async Task<T> Retry<T>(Func<Task<T>> request, CancellationToken token)
+    {
         for (int attempt = 0; ; attempt++)
         {
             token.ThrowIfCancellationRequested();
-            try
-            {
-                var audio = await (fetch ?? Radio.Client.GetByteArrayAsync)(url, token);
-                if (audio.Length == 0) throw new HttpRequestException("Empty audio segment.");
-                index++;
-                return audio;
-            }
+            try { return await request(); }
             catch (Exception error) when (attempt < 2 && !token.IsCancellationRequested &&
                 (error is TaskCanceledException || error is HttpRequestException http &&
                 (http.StatusCode == null || (int)http.StatusCode >= 500 || (int)http.StatusCode == 408)))

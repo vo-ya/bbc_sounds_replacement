@@ -40,6 +40,20 @@ var denied = new Broadcast(stations[0], sample, 0, (_, _) =>
 try { await denied.Next(default); } catch (System.Net.Http.HttpRequestException) { }
 try { await denied.Next(new CancellationToken(true)); } catch (OperationCanceledException) { }
 Check(requests == 1, "No retry for denied or cancelled streams");
+int refreshes = 0;
+var nextSegment = new Segment(boundary.AddSeconds(6.4), new Uri(stations[0].Playlist, "c.ts"));
+var rolling = new Broadcast(stations[0], sample, 1,
+    (url, _) => Task.FromResult(new byte[] { (byte)(url == nextSegment.Url ? 3 : 2) }),
+    (_, _) =>
+    {
+        if (++refreshes == 1) throw new System.Net.Http.HttpRequestException("Temporary outage");
+        return Task.FromResult(new[] { sample[1], nextSegment }.ToList());
+    });
+Check((await rolling.Next(default))[0] == 2 && (await rolling.Next(default))[0] == 3 && refreshes == 2,
+      "Continue at the first new segment after a transient playlist outage");
+try { await rolling.Next(new CancellationToken(true)); throw new Exception("Cancellation ignored"); }
+catch (OperationCanceledException) { }
+Check(refreshes == 2, "Cancellation prevents another playlist request");
 Check(Radio.RewindMinutes(sample, sample[0].Start.AddMinutes(42)) == 42, "Short rewind window");
 Check(Radio.RewindMinutes(sample, sample[0].Start.AddHours(8)) == 360, "Rewind cap");
 Check(!Radio.CanStart(sample, sample[0].Start.AddSeconds(-1), true), "Expired replay");
