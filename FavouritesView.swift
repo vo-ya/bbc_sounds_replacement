@@ -75,7 +75,7 @@ extension Home {
     }
 
     var fetchLabel:String {
-        if catalogue.fetching { return "Fetching \(catalogue.completed)/\(catalogue.favourites.count)" }
+        if catalogue.fetching { return "Fetching \(catalogue.completed)/\(catalogue.fetchingIDs.count)" }
         return catalogue.favourites.contains { catalogue.feeds[$0.id] == nil } ? "Fetch" : "Refresh"
     }
 
@@ -94,12 +94,17 @@ extension Home {
                 }
             }
             if catalogue.failed.contains(station.id) {
-                Text(page == nil ? "Couldn’t fetch episodes. Try again." : "Refresh failed. Showing the previous results.")
-                    .foregroundStyle(orange)
+                HStack {
+                    Text(page == nil ? "Couldn’t fetch episodes." : "Refresh failed. Showing the previous results.")
+                    Button(catalogue.fetchingIDs.contains(station.id) ? "Retrying…" : "Retry") {
+                        Task { await catalogue.fetchFavourites(only:station.id) }
+                    }.fontWeight(.bold).disabled(catalogue.fetching)
+                        .accessibilityLabel("Retry " + station.short_title)
+                }.foregroundStyle(orange)
             } else if let page {
                 if page.data.isEmpty { Text("No episodes listed.").foregroundStyle(.secondary) }
             } else {
-                Text(catalogue.fetching ? "Fetching…" : "Ready to fetch").foregroundStyle(.secondary)
+                Text(catalogue.fetchingIDs.contains(station.id) ? "Fetching…" : "Ready to fetch").foregroundStyle(.secondary)
             }
             if let page {
                 ForEach(page.data.prefix(3)) { item in episodeRow(item) }

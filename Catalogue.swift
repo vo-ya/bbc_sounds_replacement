@@ -264,7 +264,8 @@ enum BBC {
     @Published private(set) var feeds = [String:BBC.Page]()
     @Published private(set) var updated = [String:Date]()
     @Published private(set) var failed = Set<String>()
-    @Published private(set) var fetching = false
+    @Published private(set) var fetchingIDs = Set<String>()
+    var fetching: Bool { !fetchingIDs.isEmpty }
     @Published private(set) var completed = 0
     private let defaults: UserDefaults
     private let findShows: (String) async throws -> BBC.Results
@@ -318,14 +319,14 @@ enum BBC {
         failed.remove(id)
     }
 
-    func fetchFavourites() async {
-        guard !fetching, !favourites.isEmpty else { return }
-        fetching = true
+    func fetchFavourites(only station:String? = nil) async {
+        let ids = favourites.map(\.id).filter { station == nil || $0 == station }
+        guard !fetching, !ids.isEmpty else { return }
+        fetchingIDs = Set(ids)
         completed = 0
-        failed = []
-        defer { fetching = false }
+        defer { fetchingIDs = [] }
         let loader = loadStation
-        var remaining = favourites.map(\.id).makeIterator()
+        var remaining = ids.makeIterator()
         await withTaskGroup(of:(String,BBC.Page?).self) { group in
             func enqueue(_ id:String) {
                 group.addTask { (id,try? await loader(id)) }

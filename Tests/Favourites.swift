@@ -89,7 +89,9 @@ actor SampleLoader {
         precondition(restored.feeds["one"] == nil && restored.feeds["two"]?.total == 2)
         precondition(restored.failed == ["scotland"] && restored.updated["scotland"] == timestamp)
         precondition(restored.feeds["scotland"]?.total == 1)
-        await restored.fetchFavourites()
+        await restored.fetchFavourites(only:"scotland")
+        let retried = await source.calls
+        precondition(retried == refresh + ["scotland"] && restored.completed == 1)
         precondition(restored.failed.isEmpty && restored.feeds["scotland"]?.total == 3)
         print("Favourites, manual fetch, refresh and recovery passed")
         original.toggleShow("show",title:"Test series")
