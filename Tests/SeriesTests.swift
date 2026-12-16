@@ -175,6 +175,15 @@ actor ScheduleProbe {
         episodeRadio.toggle()
         precondition(prefs.dictionary(forKey:"playbackProgress")?["episode:" + item.id] != nil)
         let scrubbing = Radio(preferences:prefs)
+        var delayed: CheckedContinuation<URL,Never>?
+        scrubbing.listen(item) { _ in await withCheckedContinuation { delayed = $0 } }
+        let request = scrubbing.streamRequest
+        for _ in 0..<100 where delayed == nil { try await Task.sleep(for:.milliseconds(10)) }
+        precondition(delayed != nil && scrubbing.waitingForEpisode)
+        scrubbing.playOrPause()
+        delayed?.resume(returning:audioURL)
+        await request?.value
+        precondition(scrubbing.player.currentItem == nil && !scrubbing.waitingForEpisode && !scrubbing.wantsPlay)
         scrubbing.player.isMuted = true
         for paused in [false,true] {
             scrubbing.play(remote:(item,audioURL))

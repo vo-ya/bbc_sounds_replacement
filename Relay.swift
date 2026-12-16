@@ -29,7 +29,7 @@ struct PlaybackCommands: Commands {
     @ObservedObject var r: Radio
     var body: some Commands {
         CommandMenu("Playback") {
-            Button(r.wantsPlay ? "Pause" : "Play") { r.playOrPause() }
+            Button(r.transportLabel) { r.playOrPause() }
                 .keyboardShortcut("p",modifiers:[.command,.option])
             // Keyboard equivalents can fire before AppKit refreshes the menu.
             // Radio checks the available range when the command runs.
@@ -288,21 +288,22 @@ struct Home: View {
     var player: some View {
         let show = r.programme(at:r.listeningDate)
         let title = r.episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
-            ?? show?.title ?? r.playing?.name ?? "Ready to listen"
+            ?? show?.title ?? r.playing?.name ?? r.requestedEpisode?.title ?? "Ready to listen"
         return HStack(spacing:18) {
             VStack(alignment:.leading,spacing:4) {
                 if show != nil, let station = r.playing {
                     Text("BBC " + station.name).font(.caption).foregroundStyle(orange)
                 }
                 Text(title).font(.headline).lineLimit(1).help(title)
-                Text(r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
+                Text(r.waitingForEpisode ? "Loading episode…" : r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
             }.frame(width:160,alignment:.leading)
             Button { r.seek(r.position-30) } label:{ Image(systemName:"gobackward.30").font(.title2) }
                 .accessibilityLabel("Back 30 seconds").disabled(r.length == 0)
             Button { r.playOrPause() } label:{
-                Image(systemName:r.wantsPlay ? "pause.circle.fill" : "play.circle.fill").font(.system(size:42)).foregroundStyle(orange)
+                Image(systemName:r.waitingForEpisode ? "xmark.circle.fill" : r.wantsPlay ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.system(size:42)).foregroundStyle(orange)
             }
-                .accessibilityLabel(r.wantsPlay ? "Pause" : "Play")
+            .accessibilityLabel(r.transportLabel).help(r.transportLabel)
             Button { r.seek(r.position+30) } label:{ Image(systemName:"goforward.30").font(.title2) }
                 .accessibilityLabel("Forward 30 seconds").disabled(r.length == 0)
             VStack(spacing:3) {

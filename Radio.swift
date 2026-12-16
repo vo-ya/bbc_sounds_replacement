@@ -166,21 +166,24 @@ extension Show.Programme {
     @Published var library = false
     @Published var onDemand = false
     @Published var episode: Listing?
-    @Published var resolving: String?
+    @Published private(set) var requestedEpisode: Listing?
+    var resolving: String? { requestedEpisode?.id }
+    var waitingForEpisode: Bool { requestedEpisode != nil && player.currentItem == nil }
+    var transportLabel: String { waitingForEpisode ? "Cancel loading" : wantsPlay ? "Pause" : "Play" }
     private(set) var streamRequest: Task<Void,Never>?
     var live: Bool { local == nil && episode == nil }
     private(set) var episodeContainer: String?
     private func cancelStreamRequest() {
         streamRequest?.cancel()
         streamRequest = nil
-        resolving = nil
+        requestedEpisode = nil
     }
     func listen(_ item:Listing, container:String? = nil, fromBeginning:Bool = false,
                 resolve:@escaping @MainActor (Listing) async throws -> URL = BBC.stream) {
         let cancelOnly = resolving == item.id
         cancelStreamRequest()
         if cancelOnly { return }
-        resolving = item.id
+        requestedEpisode = item
         streamRequest = Task {
             do {
                 try Task.checkCancellation()
@@ -190,7 +193,7 @@ extension Show.Programme {
                 episodeContainer = container ?? item.container?.id
             } catch {
                 if !Task.isCancelled {
-                    resolving = nil
+                    requestedEpisode = nil
                     message = item.title + " — " + error.localizedDescription
                 }
             }
@@ -458,6 +461,7 @@ extension Show.Programme {
         if wantsPlay && player.timeControlStatus == .paused { player.play() }
     }
     func playOrPause() {
+        if waitingForEpisode { cancelStreamRequest(); return }
         if player.currentItem == nil { play(station) } else { toggle() }
     }
     func toggle() {

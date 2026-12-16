@@ -58,23 +58,23 @@ struct RelayMenu: View {
     @Environment(\.openWindow) private var openWindow
 
     private var loaded: Bool { r.player.currentItem != nil }
-    private var station: Station? { loaded ? r.playing : r.station }
+    private var station: Station? { loaded ? r.playing : r.waitingForEpisode ? nil : r.station }
+    private var episode: Listing? { loaded ? r.episode : r.requestedEpisode }
     private var date: Date { r.listeningDate }
-    private var show: Show? { loaded ? r.programme(at:date) : r.current }
-    private var imageURL: URL? { loaded ? r.episode?.image ?? show?.image : show?.image }
+    private var show: Show? { loaded ? r.programme(at:date) : r.waitingForEpisode ? nil : r.current }
+    private var imageURL: URL? { episode?.image ?? show?.image }
     private var cover: (url:URL,image:NSImage,color:Color)? {
         artworkLoader.cover.flatMap { $0.url == imageURL ? $0 : nil }
     }
     private var accent: Color { cover?.color ?? station?.color ?? orange }
     private var animating: Bool { loaded && r.wantsPlay && r.player.timeControlStatus == .playing }
     private var title: String {
-        if !loaded { return show?.title ?? "Live radio" }
-        return r.episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
+        return episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
             ?? show?.title ?? "Live radio"
     }
     private var source: String {
         if let station { return "BBC " + station.name }
-        if let episode = r.episode {
+        if let episode {
             return episode.titles.primary == episode.title ? episode.network?.short_title ?? "On demand" : episode.titles.primary
         }
         return "Recording"
@@ -98,11 +98,11 @@ struct RelayMenu: View {
                     skip(30)
                 }
             } else {
-                Button { r.play(r.station) } label: {
-                    Label("Listen live",systemImage:"play.fill").font(.headline)
+                Button { r.playOrPause() } label: {
+                    Label(r.waitingForEpisode ? r.transportLabel : "Listen live",systemImage:r.waitingForEpisode ? "xmark" : "play.fill").font(.headline)
                         .frame(maxWidth:.infinity).padding(.vertical,9)
                         .background(orange,in:Capsule()).foregroundStyle(.black)
-                }.disabled(r.resolving != nil)
+                }
             }
             HStack {
                 MuteButton(r:r)
