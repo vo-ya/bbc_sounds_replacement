@@ -91,10 +91,14 @@ extension Radio {
             subscriptions[index] = item
         }
     }
+    var recordingServices: Set<String> {
+        Set(subscriptions.map(\.service)).union(jobs.map(\.service_id))
+    }
+
     func scan(fetch:@escaping @Sendable (Station,Date) async throws -> [Show] = {
         try await Show.schedule($0,day:$1)
     }) async {
-        let services = Set(subscriptions.map(\.service))
+        let services = recordingServices
         let days = Show.scheduleDays(around:Date())
         let stations = Station.all.filter { services.contains($0.id) }
         var pending = stations.flatMap { station in days.map { (station,$0) } }.makeIterator()
@@ -114,6 +118,13 @@ extension Radio {
                 guard let schedule = results[service], schedule.count == days.count else { continue }
                 let listings = days.flatMap { schedule[$0] ?? [] }
                 guard !listings.isEmpty else { continue }
+                for index in jobs.indices where jobs[index].service_id == service {
+                    let job = jobs[index]
+                    guard !active.contains(job.id),
+                          let update = listings.first(where:{ $0.id == job.id && $0.episodeID == job.episodeID }),
+                          update.start != job.start || update.end != job.end else { continue }
+                    jobs[index] = update
+                }
                 for index in subscriptions.indices where subscriptions[index].service == service {
                     var item = subscriptions[index]
                     item.update(listings,manual:jobs,active:active,now:Date())

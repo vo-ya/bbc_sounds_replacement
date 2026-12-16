@@ -82,7 +82,7 @@ struct Home: View {
                 r.onDemand = true
             }
         }
-        .task(id:r.subscriptions.map(\.id)) {
+        .task(id:r.recordingServices) {
             while !Task.isCancelled {
                 await r.scan()
                 try? await Task.sleep(for:.seconds(600))

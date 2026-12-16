@@ -337,6 +337,17 @@ actor ScheduleProbe {
         await cancelledScan.value
         precondition(scanner.queue.map(\.id) == [first.id,music.id,otherDay.id])
         scanner.subscriptions = []
+        scanner.jobs = [first,second,music]
+        scanner.active = [second.id]
+        let revised = airing("1","a",600)
+        let activeChange = airing("2","b",700)
+        await scanner.scan { station,day in
+            guard station.id == first.service_id else { throw URLError(.timedOut) }
+            return day == days[0] ? [revised,activeChange] : []
+        }
+        let afterScan = Radio(preferences:prefs)
+        precondition(afterScan.jobs.map(\.start) == [revised.start,second.start,music.start], "Update scheduled times only")
+        scanner.jobs = []
         let replacement = Show(pid:"replacement",service_id:first.service_id,start:now,end:second.end,
             programme:.init(id:"unrelated",ancestors:nil,titles:.init(primary:"Other",secondary:nil),
                             images:nil,synopses:nil))
