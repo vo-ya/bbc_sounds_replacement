@@ -175,6 +175,26 @@ actor ScheduleProbe {
         try await Task.sleep(for:.milliseconds(200))
         precondition(replay.pending == nil && replay.message == nil && replay.player.rate == 0)
         precondition(abs(replay.position - 2) < 0.1)
+        // Complete a slow episode lookup even after the listener chooses Go Live.
+        var response: CheckedContinuation<URL,Never>?
+        replay.toggle()
+        replay.listen(item) { _ in await withCheckedContinuation { response = $0 } }
+        let lookup = replay.streamRequest
+        for _ in 0..<100 where response == nil { try await Task.sleep(for:.milliseconds(10)) }
+        precondition(response != nil)
+        replay.returnToLive()
+        response?.resume(returning:audioURL)
+        await lookup?.value
+        precondition(replay.playing == Station.all[0] && replay.episode == nil && replay.resolving == nil && replay.wantsPlay)
+        replay.player.pause()
+        let connecting = Radio(preferences:prefs)
+        connecting.player.isMuted = true
+        connecting.playing = Station.all[0]
+        connecting.pending = now.addingTimeInterval(-1800)
+        connecting.wantsPlay = true
+        connecting.returnToLive()
+        precondition(connecting.pending == nil && connecting.wantsPlay)
+        connecting.player.pause()
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         radio.player.isMuted = true
         radio.play(file:missing)

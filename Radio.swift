@@ -138,7 +138,7 @@ extension Show.Programme {
     @Published var onDemand = false
     @Published var episode: Listing?
     @Published var resolving: String?
-    private var streamRequest: Task<Void,Never>?
+    private(set) var streamRequest: Task<Void,Never>?
     var live: Bool { local == nil && episode == nil }
     private(set) var episodeContainer: String?
     private func cancelStreamRequest() {
@@ -146,7 +146,8 @@ extension Show.Programme {
         streamRequest = nil
         resolving = nil
     }
-    func listen(_ item:Listing, container:String? = nil) {
+    func listen(_ item:Listing, container:String? = nil,
+                resolve:@escaping @MainActor (Listing) async throws -> URL = BBC.stream) {
         let cancelOnly = resolving == item.id
         cancelStreamRequest()
         if cancelOnly { return }
@@ -154,7 +155,7 @@ extension Show.Programme {
         streamRequest = Task {
             do {
                 try Task.checkCancellation()
-                let url = try await BBC.stream(item)
+                let url = try await resolve(item)
                 try Task.checkCancellation()
                 play(remote:(item,url))
                 episodeContainer = container ?? item.container?.id
@@ -235,9 +236,12 @@ extension Show.Programme {
     }
 
     func returnToLive() {
-        guard playing != nil, length > 0 else { return }
-        seek(length)
-        if !wantsPlay { toggle() }
+        guard playing != nil else { return }
+        cancelStreamRequest()
+        pending = nil
+        if length > 0 { seek(length) }
+        wantsPlay = true
+        player.play()
     }
     var current: Show? { shows.first { $0.start <= now && $0.end > now } }
     var recent: [Show] { shows.filter { $0.start > now.addingTimeInterval(-21480) && $0.start <= now }.reversed() }
