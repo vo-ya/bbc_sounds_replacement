@@ -146,6 +146,12 @@ lookup.Cancel();
 lookup.Cancel();
 Check(lastChoice.IsCancellationRequested, "Playback command supersedes replay");
 Check(Radio.Recent(schedule, boundary, " TONIGHT ").Single().Name == "News", "Subtitle search");
+var searchRows = new[] { schedule[0] with { Title = "News — Café debate" } };
+Check(Radio.Recent(searchRows, boundary, "  debate  NEWS cafe ").SingleOrDefault() == searchRows[0],
+      "Match words across title and subtitle without accents");
+Check(!Radio.Recent(searchRows, boundary, "news weather").Any(), "Require every word");
+Check(Radio.Recent(searchRows, boundary, "  ").Count() == 1, "Whitespace search");
+Check(!Radio.Recent(searchRows, boundary.AddHours(6), "news cafe").Any(), "Multi-word search respects expiry");
 Check(!Radio.Recent(schedule, boundary, "Music").Any(), "Search respects broadcast times");
 Check(!Radio.Recent(schedule, boundary.AddHours(6), "News").Any(), "Search respects expiry");
 var back = Radio.Skip(boundary.AddMinutes(-5), -30, boundary);

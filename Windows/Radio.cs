@@ -246,13 +246,16 @@ static class Radio
 
     public static IEnumerable<Show> Recent(Show[] shows, DateTimeOffset now, string query = "")
     {
-        var term = query.Trim();
+        var terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var compare = CultureInfo.CurrentCulture.CompareInfo;
+        const CompareOptions options = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
         var cutoff = now.AddHours(-6);
         for (int i = shows.Length - 1; i >= 0; i--)
         {
-            if (shows[i].Start <= cutoff) yield break;
-            if (shows[i].Start <= now && shows[i].Title.Contains(term, StringComparison.CurrentCultureIgnoreCase))
-                yield return shows[i];
+            var show = shows[i];
+            if (show.Start <= cutoff) yield break;
+            if (show.Start <= now && terms.All(term => compare.IndexOf(show.Title, term, options) >= 0))
+                yield return show;
         }
     }
 

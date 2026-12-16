@@ -36,6 +36,7 @@ actor ScheduleProbe {
         precondition(first.containerID == "abc" && first.seriesID == "bbc_radio_fourfm:abc")
         precondition(first.matches("  CAFE ") && first.matches("1") && first.matches("   "))
         precondition(!first.matches("weather"))
+        precondition(first.matches("  debate  1 cafe ") && !first.matches("1 weather"))
         let second = airing("2","b",90)
         let rows = [airing("0","past",-30),first,second,airing("3","a",120),airing("4","c",90,"bbc_6music")]
         let encoder = JSONEncoder()

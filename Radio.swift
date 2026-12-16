@@ -43,9 +43,9 @@ struct Show: Codable, Identifiable {
     var id: String { service_id + pid }
     var title: String { programme.titles.primary }
     func matches(_ query:String) -> Bool {
-        let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
-        return term.isEmpty || title.localizedStandardContains(term)
-            || programme.titles.secondary?.localizedStandardContains(term) == true
+        query.split(whereSeparator:\.isWhitespace).allSatisfy { term in
+            title.localizedStandardContains(term) || programme.titles.secondary?.localizedStandardContains(term) == true
+        }
     }
     var image: URL? {
         programme.images?.first.flatMap { URL(string:$0.url.replacingOccurrences(of:"{recipe}",with:"640x360")) }
