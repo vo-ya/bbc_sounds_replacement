@@ -123,21 +123,25 @@ enum BBC {
         } else { url.queryItems?.append(contentsOf:[URLQueryItem(name:"container",value:id),URLQueryItem(name:"offset",value:String(offset))]) }
         return try await fetch(url.url!,reload:true)
     }
-    static func stream(_ episode:Listing) async throws -> URL {
-        struct Selection:Decodable {
-            struct Media:Decodable {
-                struct Connection:Decodable { let transferFormat, href:String? }
-                let kind:String?
-                let connection:[Connection]?
-            }
-            let media:[Media]?
+    struct Selection:Decodable {
+        struct Media:Decodable {
+            struct Connection:Decodable { let transferFormat, href:String? }
+            let kind:String?
+            let connection:[DecodedRow<Connection>]?
         }
+        let media:[DecodedRow<Media>]?
+    }
+    static func stream(_ episode:Listing) async throws -> URL {
         guard episode.id.allSatisfy({ $0.isLetter || $0.isNumber }),
               let url = URL(string:"https://open.live.bbc.co.uk/mediaselector/6/select/version/2.0/mediaset/pc/vpid/\(episode.id)/format/json") else { throw URLError(.badURL) }
         let response:Selection = try await fetch(url)
-        for media in response.media ?? [] where media.kind == "audio" {
-            for link in media.connection ?? [] where link.transferFormat == "hls" {
-                if let href = link.href, let address = URL(string:href), address.scheme == "https" { return address }
+        return try audioURL(response)
+    }
+    static func audioURL(_ response:Selection) throws -> URL {
+        for media in response.media?.compactMap(\.item) ?? [] where media.kind == "audio" {
+            for link in media.connection?.compactMap(\.item) ?? [] where link.transferFormat == "hls" {
+                if let href = link.href, let address = URL(string:href), address.scheme == "https",
+                   address.host?.isEmpty == false { return address }
             }
         }
         throw NSError(domain:"Relay",code:2,userInfo:[NSLocalizedDescriptionKey:"BBC audio is unavailable here or has expired."])

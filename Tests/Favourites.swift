@@ -39,6 +39,16 @@ actor SampleLoader {
         precondition(picker.directoryError)
         await picker.directory { directory }
         precondition(!picker.directoryError && picker.networks.count == 2)
+        let media = try JSONDecoder().decode(BBC.Selection.self,from:Data(#"""
+        {"media":[null,{"kind":"video","connection":[{"transferFormat":"hls","href":"https://example.org/video"}]},
+          {"kind":"audio","connection":[null,{"href":2},{"transferFormat":"hls","href":"https:bad"},
+          {"transferFormat":"hls","href":"https://example.org/audio"}]}]}
+        """#.utf8))
+        let audio = try BBC.audioURL(media)
+        precondition(audio.path == "/audio")
+        let empty = try JSONDecoder().decode(BBC.Selection.self,from:Data(#"{"media":[]}"#.utf8))
+        do { _ = try BBC.audioURL(empty); preconditionFailure() }
+        catch { precondition((error as NSError).code == 2) }
         let source = SampleLoader()
         let stations = ["scotland","one","two","three","four","five","six"].map { BBC.Channel(id:$0,short_title:$0) }
         let original = Catalogue(defaults:defaults,loadStation:{ try await source.load($0) })
