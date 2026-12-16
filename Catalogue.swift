@@ -29,15 +29,49 @@ enum BBC {
     static func networks() async throws -> Directory {
         try await fetch(URL(string:"https://rms.api.bbc.co.uk/v2/networks?limit=100")!)
     }
-    struct Page: Decodable { let total: Int; let data: [Listing] }
-    struct Results: Decodable {
-        struct Module: Decodable {
-            let id: String
-            let data: [Listing]?
+    private struct Rows: Decodable {
+        struct Row: Decodable {
+            let item: Listing?
+            init(from decoder:Decoder) { item = try? Listing(from:decoder) }
         }
-        let data: [Module]
-        var series: [Listing] { data.first { $0.id == "container_search" }?.data ?? [] }
-        var episodes: [Listing] { data.first { $0.id == "playable_search" }?.data ?? [] }
+        let count: Int
+        let items: [Listing]
+        init(from decoder:Decoder) throws {
+            let rows = try [Row](from:decoder)
+            count = rows.count
+            var ids = Set<String>()
+            items = rows.compactMap(\.item).filter {
+                !$0.id.isEmpty && !$0.titles.primary.isEmpty && ids.insert($0.id).inserted
+            }
+        }
+    }
+    struct Page: Decodable {
+        let total, rowCount: Int
+        let data: [Listing]
+
+        init(total:Int, data:[Listing]) {
+            self.total = total
+            self.data = data
+            rowCount = data.count
+        }
+        init(from decoder:Decoder) throws {
+            struct Response: Decodable { let total:Int; let data:Rows }
+            let response = try Response(from:decoder)
+            total = response.total
+            data = response.data.items
+            // The server counts malformed and repeated rows towards its offset.
+            rowCount = response.data.count
+            if rowCount > 0 && data.isEmpty { throw URLError(.cannotDecodeContentData) }
+        }
+    }
+    struct Results: Decodable {
+        private struct Module: Decodable {
+            let id: String
+            let data: Rows?
+        }
+        private let data: [Module]
+        var series: [Listing] { data.first { $0.id == "container_search" }?.data?.items ?? [] }
+        var episodes: [Listing] { data.first { $0.id == "playable_search" }?.data?.items ?? [] }
     }
     static func fetch<T:Decodable>(_ url:URL, reload:Bool = false) async throws -> T {
         let request = URLRequest(url:url,cachePolicy:reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy)
@@ -154,7 +188,7 @@ enum BBC {
         if !more { episodes = []; nextOffset = 0 }
         var ids = Set(episodes.map(\.id))
         let additions = page.data.filter { ids.insert($0.id).inserted }
-        nextOffset += page.data.count
+        nextOffset += page.rowCount
         episodes += additions
         total = page.total
         canLoadMore = !page.data.isEmpty && nextOffset < page.total

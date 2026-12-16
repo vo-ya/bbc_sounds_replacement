@@ -59,6 +59,19 @@ actor SampleLoader {
         let feedItem = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"Test series"},"container":{"type":"brand","id":"show"}}"#.utf8))
         precondition(feedItem.container?.id == library.followed.first?.id)
         let more = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"second","titles":{"primary":"Next"}}"#.utf8))
+        let mixed = #"[null,{},{"id":"","titles":{"primary":"Empty"}},{"id":"one","titles":{"primary":"First"}},{"id":"one","titles":{"primary":"Repeat"}}]"#
+        let partial = try JSONDecoder().decode(BBC.Page.self,from:Data(#"{"total":6,"data":\#(mixed)}"#.utf8))
+        library.apply(partial,more:false)
+        precondition(partial.data.map(\.id) == ["one"] && library.nextOffset == 5 && library.canLoadMore)
+        library.selection = ("show","Test series")
+        library.load { _,_ in try JSONDecoder().decode(BBC.Page.self,from:Data(#"{"total":1,"data":[{}]}"#.utf8)) }
+        await library.request?.value
+        precondition(library.error != nil && library.episodes.map(\.id) == ["one"])
+        let hits = try JSONDecoder().decode(BBC.Results.self,from:Data(#"""
+        {"data":[{"id":"other","data":[{}]},{"id":"container_search","data":\#(mixed)},
+                 {"id":"playable_search","data":\#(mixed)}]}
+        """#.utf8))
+        precondition(hits.series.map(\.id) == ["one"] && hits.episodes.map(\.id) == ["one"])
         library.apply(.init(total:4,data:[item]),more:false)
         library.apply(.init(total:4,data:[item,more]),more:true)
         precondition(library.nextOffset == 3 && library.episodes.map(\.id) == ["episode","second"])
