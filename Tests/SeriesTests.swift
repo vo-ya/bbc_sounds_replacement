@@ -186,8 +186,14 @@ actor ScheduleProbe {
             return day == days[2] ? [fresh] : []
         }
         precondition(radio.shows.map(\.pid) == ["cached","fresh"] && !radio.loading)
+        precondition(radio.scheduleNotice != nil)
         await radio.load { _,_ in throw URLError(.notConnectedToInternet) }
-        precondition(radio.shows.count == 2)
+        precondition(radio.shows.count == 2 && radio.scheduleNotice != nil)
+        radio.shows = []
+        await radio.load { _,_ in throw URLError(.notConnectedToInternet) }
+        precondition(radio.scheduleNotice?.contains("unavailable") == true)
+        await radio.load { _,day in day == days[0] ? [cached] : [] }
+        precondition(radio.shows.map(\.pid) == ["cached"] && radio.scheduleNotice == nil)
         var sub = Subscription(id:first.seriesID,title:first.title,service:first.service_id,since:now,limit:7)
         var rescheduled = sub
         let moved = airing("new","a",1800)

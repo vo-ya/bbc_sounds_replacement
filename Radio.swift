@@ -108,7 +108,9 @@ struct Show: Codable, Identifiable {
     @Published var query = ""
     @Published var drag: Double?
     @Published var confirm: Show?
-    @Published var station = Station.all[0]
+    @Published var station = Station.all[0] {
+        didSet { if oldValue != station { scheduleNotice = nil } }
+    }
     @Published var library = false
     @Published var onDemand = false
     @Published var episode: Listing?
@@ -143,6 +145,7 @@ struct Show: Codable, Identifiable {
     }
     @Published var shows = [Show]()
     @Published var loading = false
+    @Published private(set) var scheduleNotice: String?
     @Published var now = Date()
     @Published var message: String?
     @Published var playing: Station?
@@ -264,6 +267,7 @@ struct Show: Codable, Identifiable {
         guideRequest = request
         let requested = station
         loading = true
+        scheduleNotice = nil
         defer { if guideRequest == request { loading = false } }
         let days = Show.scheduleDays(around:Date())
         var calendar = Calendar(identifier:.gregorian)
@@ -271,6 +275,7 @@ struct Show: Codable, Identifiable {
         var cached = Dictionary(grouping:shows.filter { $0.service_id == requested.id }) {
             calendar.startOfDay(for:$0.start)
         }
+        var failed = false
         await withTaskGroup(of:(Date,[Show]?).self) { group in
             for day in days {
                 group.addTask { (day,try? await fetch(requested,day)) }
@@ -280,11 +285,15 @@ struct Show: Codable, Identifiable {
                     group.cancelAll()
                     break
                 }
-                if let list { cached[day] = list }
+                if let list { cached[day] = list } else { failed = true }
                 let rows = days.flatMap { cached[$0] ?? [] }
                 shows = Dictionary(rows.map { ($0.id,$0) },uniquingKeysWith:{ first,_ in first })
                     .values.sorted { $0.start < $1.start }
             }
+        }
+        if failed && guideRequest == request && requested == station && !Task.isCancelled {
+            scheduleNotice = shows.isEmpty ? "Schedule unavailable. You can still listen live."
+                : "Some listings couldn’t be updated."
         }
     }
     private var resumeAt: Double?

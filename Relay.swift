@@ -146,10 +146,21 @@ struct Home: View {
                 Spacer()
                 TextField("Find a show",text:$r.query).textFieldStyle(.roundedBorder).frame(width:165)
             }
+            if let notice = r.scheduleNotice {
+                HStack {
+                    Label(notice,systemImage:"exclamationmark.triangle").foregroundStyle(.secondary)
+                    Spacer()
+                    Button { Task { await r.load() } } label: {
+                        Label("Retry",systemImage:"arrow.clockwise").font(.headline).foregroundStyle(orange)
+                    }.accessibilityLabel("Retry schedule")
+                }
+            }
             ScrollView {
                 LazyVStack(spacing:0) {
                     let rows = (r.upcoming ? r.future : r.recent).filter { $0.matches(r.query) }
-                    if rows.isEmpty { Text(r.loading ? "Loading schedule…" : "No matching shows in this window. Live listening is still available.").padding() }
+                    if rows.isEmpty && r.scheduleNotice == nil {
+                        Text(r.loading ? "Loading schedule…" : "No matching shows in this window. Live listening is still available.").padding()
+                    }
                     ForEach(rows) { show in
                         HStack(spacing:14) {
                             VStack(alignment:.leading) {
