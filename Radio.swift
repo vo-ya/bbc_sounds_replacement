@@ -146,7 +146,7 @@ extension Show.Programme {
         streamRequest = nil
         resolving = nil
     }
-    func listen(_ item:Listing, container:String? = nil,
+    func listen(_ item:Listing, container:String? = nil, fromBeginning:Bool = false,
                 resolve:@escaping @MainActor (Listing) async throws -> URL = BBC.stream) {
         let cancelOnly = resolving == item.id
         cancelStreamRequest()
@@ -157,7 +157,7 @@ extension Show.Programme {
                 try Task.checkCancellation()
                 let url = try await resolve(item)
                 try Task.checkCancellation()
-                play(remote:(item,url))
+                play(remote:(item,url),fromBeginning:fromBeginning)
                 episodeContainer = container ?? item.container?.id
             } catch {
                 if !Task.isCancelled {
@@ -264,6 +264,7 @@ extension Show.Programme {
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
     init(automaticUpdates:Bool = false, preferences:UserDefaults = .standard) {
         self.preferences = preferences
+        progress = preferences.dictionary(forKey:"playbackProgress") as? [String:Double] ?? [:]
         let speed = preferences.float(forKey:"playbackSpeed")
         if Self.playbackSpeeds.contains(speed) { playbackSpeed = speed }
         if let saved = preferences.object(forKey:"relayVolume") as? Double {
@@ -347,9 +348,23 @@ extension Show.Programme {
     }
     private var resumeAt: Double?
     private var lastCheckpoint = Date.distantPast
+    @Published private var progress = [String:Double]()
+    enum Source {
+        case episode(String), file(URL)
+        var key: String {
+            switch self {
+            case .episode(let id): return "episode:" + id
+            case .file(let url): return "file:" + url.lastPathComponent
+            }
+        }
+    }
     private var resumeKey: String? {
-        if let episode { return "episode:" + episode.id }
-        return local.map { "file:" + $0.lastPathComponent }
+        if let episode { return Source.episode(episode.id).key }
+        return local.map { Source.file($0).key }
+    }
+    func resumePosition(_ source:Source) -> Double? {
+        guard source.key != resumeKey, let value = progress[source.key], value.isFinite, value >= 3 else { return nil }
+        return value
     }
     func checkpoint() {
         guard let key = resumeKey, resumeAt == nil, length > 0, player.currentItem?.status == .readyToPlay else { return }
@@ -357,10 +372,12 @@ extension Show.Programme {
         let point = position
         saved[key] = point >= 3 && point < length - 2 ? point : nil
         preferences.set(saved,forKey:"playbackProgress")
+        progress = saved
         lastCheckpoint = Date()
     }
 
-    func play(_ station:Station? = nil, from date:Date? = nil, file:URL? = nil, remote:(Listing,URL)? = nil) {
+    func play(_ station:Station? = nil, from date:Date? = nil, file:URL? = nil,
+              remote:(Listing,URL)? = nil, fromBeginning:Bool = false) {
         guard let url = remote?.1 ?? file ?? station?.url else { return }
         checkpoint()
         cancelStreamRequest()
@@ -375,7 +392,7 @@ extension Show.Programme {
         player.pause()
         player.defaultRate = live ? 1 : playbackSpeed
         player.replaceCurrentItem(with:AVPlayerItem(url:url))
-        resumeAt = resumeKey.flatMap { preferences.dictionary(forKey:"playbackProgress")?[$0] as? Double }
+        resumeAt = fromBeginning ? nil : resumeKey.flatMap { progress[$0] }
         lastCheckpoint = Date()
         if date == nil && resumeAt == nil { player.play() }
     }

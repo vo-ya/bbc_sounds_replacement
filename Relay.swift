@@ -49,6 +49,20 @@ let orange = Color(red:1,green:0.38,blue:0.12)
 let ink = Color(white:0.065)
 func time(_ date: Date) -> String { date.formatted(date:.omitted,time:.shortened) }
 
+struct ResumeMenu: View {
+    let position: Double
+    let resume, restart: () -> Void
+    var body: some View {
+        let label = "Resume at " + elapsed(position)
+        Menu {
+            Button(label,action:resume)
+            Button("Play from Beginning",action:restart)
+        } label: {
+            Text(label).monospacedDigit().foregroundStyle(orange)
+        }.menuStyle(.borderlessButton).fixedSize().help("Resume or play from the beginning")
+    }
+}
+
 struct Home: View {
     @ObservedObject var r: Radio
     @ObservedObject var catalogue: Catalogue
@@ -256,6 +270,10 @@ struct Home: View {
                                 Label(name,systemImage:"play.circle.fill").font(.headline)
                             }
                             Spacer()
+                            if let position = r.resumePosition(.file(file)) {
+                                ResumeMenu(position:position,resume:{ r.play(file:file) },
+                                           restart:{ r.play(file:file,fromBeginning:true) })
+                            }
                             Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label:{ Image(systemName:"folder") }
                                 .accessibilityLabel("Show " + name + " in Finder")
                         }.padding(.vertical,12)

@@ -233,6 +233,34 @@ actor ScheduleProbe {
         }
         precondition(speed.player.rate == 0.75 && speed.position > 3)
         speed.toggle()
+        let fileKey = "file:" + audioURL.lastPathComponent
+        let episodeKey = "episode:" + item.id
+        for restart in [false,true] {
+            prefs.set([fileKey:5.0,episodeKey:6.0],forKey:"playbackProgress")
+            let choice = Radio(preferences:prefs)
+            choice.player.isMuted = true
+            precondition(choice.resumePosition(.file(audioURL)) == 5 && choice.resumePosition(.episode(item.id)) == 6)
+            choice.listen(item,fromBeginning:restart) { _ in throw URLError(.timedOut) }
+            await choice.streamRequest?.value
+            precondition(choice.message != nil && choice.resumePosition(.episode(item.id)) == 6)
+            func checkStart(_ expected:Double) async throws {
+                for _ in 0..<100 where choice.player.timeControlStatus != .playing {
+                    try await Task.sleep(for:.milliseconds(50))
+                    choice.tick()
+                }
+                precondition(choice.player.rate > 0 && abs(choice.position - expected) < 1)
+                choice.toggle()
+            }
+            choice.listen(item,fromBeginning:restart) { _ in audioURL }
+            await choice.streamRequest?.value
+            precondition(choice.resumePosition(.episode(item.id)) == nil)
+            try await checkStart(restart ? 0 : 6)
+            choice.play(file:audioURL,fromBeginning:restart)
+            try await checkStart(restart ? 0 : 5)
+            let reopened = Radio(preferences:prefs)
+            precondition((reopened.resumePosition(.file(audioURL)) == nil) == restart)
+            precondition((reopened.resumePosition(.episode(item.id)) == nil) == restart)
+        }
         let cached = airing("cached","a",days[0].timeIntervalSince(now) + 3600)
         let fresh = airing("fresh","b",days[2].timeIntervalSince(now) + 3600)
         let probe = ScheduleProbe()

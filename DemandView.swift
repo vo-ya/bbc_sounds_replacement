@@ -109,8 +109,19 @@ extension Home {
 
     func episodeRow(_ item:Listing,container:String? = nil) -> some View {
         let current = r.episode?.id == item.id && r.player.currentItem != nil
+        let series = container?.hasPrefix("network:") == true ? nil : container
+        return HStack(spacing:12) {
+            episodeButton(item,current:current,series:series)
+            if r.resolving != item.id, let position = r.resumePosition(.episode(item.id)) {
+                ResumeMenu(position:position,resume:{ r.listen(item,container:series) },
+                           restart:{ r.listen(item,container:series,fromBeginning:true) })
+            }
+        }
+    }
+
+    private func episodeButton(_ item:Listing,current:Bool,series:String?) -> some View {
         return Button {
-            if current { r.toggle() } else { r.listen(item,container:container?.hasPrefix("network:") == true ? nil : container) }
+            if current { r.toggle() } else { r.listen(item,container:series) }
         } label: {
             HStack(spacing:14) {
                 artwork(item,width:128)
