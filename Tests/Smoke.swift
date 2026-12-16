@@ -35,6 +35,14 @@ import Foundation
             print("Rewind failed",r.message ?? "check the live clock and seekable range")
             exit(1)
         }
+        r.toggle()
+        let target = r.clock.addingTimeInterval(-373.3)
+        r.seek(r.position - 373.3)
+        for _ in 0..<60 where abs(r.clock.timeIntervalSince(target)) > 0.5 {
+            try await Task.sleep(for:.milliseconds(100))
+        }
+        print("Paused live seek error",r.clock.timeIntervalSince(target))
+        precondition(abs(r.clock.timeIntervalSince(target)) <= 0.5)
         let test = Show(pid:UUID().uuidString,service_id:r.station.id,start:date,end:date.addingTimeInterval(12),programme:current.programme)
         try await Recorder.save(test)
         defer { try? FileManager.default.removeItem(at:test.file) }

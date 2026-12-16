@@ -658,7 +658,8 @@ extension Show.Programme {
         pending = nil
         resumeAt = nil
         let target = CMTime(seconds:range.start.seconds + min(length,max(0,seconds)),preferredTimescale:600)
-        if live { player.seek(to:target) }
+        // Use precise seeking for rewinds. The moving live edge needs tolerance.
+        if live && seconds >= length { player.seek(to:target) }
         else { player.seek(to:target,toleranceBefore:.zero,toleranceAfter:.zero) }
         if wantsPlay && player.timeControlStatus == .paused { player.play() }
     }
