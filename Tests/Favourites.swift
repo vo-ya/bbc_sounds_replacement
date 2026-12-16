@@ -49,6 +49,15 @@ actor SampleLoader {
         let empty = try JSONDecoder().decode(BBC.Selection.self,from:Data(#"{"media":[]}"#.utf8))
         do { _ = try BBC.audioURL(empty); preconditionFailure() }
         catch { precondition((error as NSError).code == 2) }
+        let imperfect = try JSONDecoder().decode(BBC.Page.self,from:Data(#"""
+        {"total":4,"data":[{"id":"one","titles":{"primary":"News","secondary":5},"duration":2,"network":[]},
+        {"id":"two","titles":{"primary":"Drama","secondary":"  "},"image_url":"file:///tmp/invalid"},
+        {"id":" ","titles":{"primary":"Blank"}},{"id":"four","titles":{"primary":"Music"},
+        "image_url":"https://ichef.bbci.co.uk/{recipe}/cover.jpg","availability":42}]}
+        """#.utf8))
+        precondition(imperfect.rowCount == 4 && imperfect.data.map(\.id) == ["one","two","four"])
+        precondition(imperfect.data.map(\.title) == ["News","Drama","Music"])
+        precondition(imperfect.data[1].image == nil && imperfect.data[2].image?.path == "/320x180/cover.jpg")
         let source = SampleLoader()
         let request = URLRequest(url:URL(string:"https://example.org/fixture")!)
         for (code,expected) in [(0,2),(503,2),(403,1),(429,1),(504,1)] {

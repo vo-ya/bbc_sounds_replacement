@@ -30,10 +30,36 @@ struct Listing: Codable, Identifiable {
     let synopses: Summary?
     var title: String { titles.secondary ?? titles.primary }
     var image: URL? {
-        image_url.flatMap { URL(string:$0.replacingOccurrences(of:"{recipe}",with:"320x180")) }
+        guard let image_url, let url = URL(string:image_url.replacingOccurrences(of:"{recipe}",with:"320x180")),
+              url.scheme == "https", url.host != nil else { return nil }
+        return url
     }
     var detail: String {
         [network?.short_title,release?.label,duration?.label,availability?.label].compactMap{$0}.joined(separator:"  ·  ")
+    }
+}
+
+extension Listing.Titles {
+    init(from decoder:Decoder) throws {
+        let fields = try decoder.container(keyedBy:CodingKeys.self)
+        primary = try fields.decode(String.self,forKey:.primary)
+        let subtitle = try? fields.decode(String.self,forKey:.secondary).trimmingCharacters(in:.whitespacesAndNewlines)
+        secondary = subtitle?.isEmpty == true ? nil : subtitle
+    }
+}
+
+extension Listing {
+    init(from decoder:Decoder) throws {
+        let fields = try decoder.container(keyedBy:CodingKeys.self)
+        id = try fields.decode(String.self,forKey:.id)
+        titles = try fields.decode(Titles.self,forKey:.titles)
+        container = try? fields.decode(Container.self,forKey:.container)
+        image_url = try? fields.decode(String.self,forKey:.image_url)
+        network = try? fields.decode(Network.self,forKey:.network)
+        duration = try? fields.decode(Label.self,forKey:.duration)
+        release = try? fields.decode(Label.self,forKey:.release)
+        availability = try? fields.decode(Label.self,forKey:.availability)
+        synopses = try? fields.decode(Summary.self,forKey:.synopses)
     }
 }
 
@@ -70,10 +96,7 @@ enum BBC {
         init(from decoder:Decoder) throws {
             let rows = try [DecodedRow<Listing>](from:decoder)
             count = rows.count
-            var ids = Set<String>()
-            items = rows.compactMap(\.item).filter {
-                !$0.id.isEmpty && !$0.titles.primary.isEmpty && ids.insert($0.id).inserted
-            }
+            items = DecodedRow.unique(rows,name:\.titles.primary)
         }
     }
     struct Page: Decodable {
