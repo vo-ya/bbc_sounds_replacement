@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import AVFoundation
 
 actor ScheduleProbe {
@@ -203,7 +204,7 @@ actor ScheduleProbe {
         try await Task.sleep(for:.milliseconds(250))
         resumed.toggle()
         precondition(prefs.dictionary(forKey:"playbackProgress")?.isEmpty == true)
-        let episodeRadio = Radio(preferences:prefs)
+        let episodeRadio = Radio(automaticUpdates:true,preferences:prefs)
         episodeRadio.player.isMuted = true
         episodeRadio.play(remote:(item,audioURL))
         for _ in 0..<60 where episodeRadio.length == 0 {
@@ -211,8 +212,10 @@ actor ScheduleProbe {
         }
         episodeRadio.seek(5)
         try await Task.sleep(for:.milliseconds(250))
+        NotificationCenter.default.post(name:NSApplication.willTerminateNotification,object:nil)
+        let quitPosition = Radio(preferences:prefs).resumePosition(.episode(item.id))
+        precondition((4.8...6).contains(quitPosition ?? 0))
         episodeRadio.toggle()
-        precondition(prefs.dictionary(forKey:"playbackProgress")?["episode:" + item.id] != nil)
         let scrubbing = Radio(preferences:prefs)
         var delayed: CheckedContinuation<URL,Never>?
         scrubbing.listen(item) { _ in await withCheckedContinuation { delayed = $0 } }

@@ -267,6 +267,7 @@ extension Show.Programme {
     }
     var pending: Date?
     @Published var wantsPlay = false
+    private var terminationObserver: AnyCancellable?
     private var playbackTimer: AnyCancellable?
     private var playbackShows = [Show]()
 
@@ -327,6 +328,8 @@ extension Show.Programme {
         }
         // Playback continues when the main window is closed.
         if automaticUpdates {
+            terminationObserver = NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)
+                .sink { [weak self] _ in self?.checkpoint() }
             playbackTimer = Timer.publish(every:0.5,on:.main,in:.common).autoconnect()
                 .sink { [weak self] _ in self?.tick() }
         }
