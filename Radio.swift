@@ -173,7 +173,17 @@ extension Show.Programme {
     @Published var message: String?
     @Published var playing: Station?
     @Published var local: URL?
-    @Published var files = [URL]()
+    @Published var files = [URL]() { didSet { filterRecordings() } }
+    @Published var recordingQuery = "" { didSet { filterRecordings() } }
+    private(set) var matchingFiles = [URL]()
+    private func filterRecordings() {
+        let terms = recordingQuery.split(whereSeparator:\.isWhitespace)
+        guard !terms.isEmpty else { matchingFiles = files; return }
+        matchingFiles = files.filter { file in
+            let name = file.deletingPathExtension().lastPathComponent
+            return terms.allSatisfy { name.localizedStandardContains($0) }
+        }
+    }
     @Published var jobs = [Show]() {
         didSet { preferences.set(try? JSONEncoder().encode(jobs),forKey:"queue") }
     }

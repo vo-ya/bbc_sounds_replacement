@@ -305,6 +305,14 @@ actor ScheduleProbe {
         precondition(recovered.jobs.map(\.id) == [first.id])
         precondition(recovered.queue.map(\.id) == [first.id,second.id])
         precondition(recovered.subscriptions.count == 1)
+        let names = ["The Café Show","Daily News","Café News"].map { URL(fileURLWithPath:"/tmp/\($0).m4a") }
+        recovered.files = names
+        recovered.recordingQuery = " news  CAFE "
+        precondition(recovered.matchingFiles == [names[2]] && recovered.queue.count == 2)
+        recovered.files = Array(names.prefix(2))
+        precondition(recovered.matchingFiles.isEmpty && recovered.files.count == 2)
+        recovered.recordingQuery = ""
+        precondition(recovered.matchingFiles == recovered.files)
         sub.pending = []
         sub.update(rows,manual:[second],active:[],now:now)
         precondition(sub.pending.map(\.pid) == ["1"])

@@ -212,16 +212,34 @@ struct Home: View {
                     }.padding(.vertical,10)
                     Divider()
                 }
-                if r.files.isEmpty { Text("Saved programmes will appear here.").padding(30) }
-                ForEach(r.files,id:\.self) { file in
-                    HStack {
-                        Button { r.play(file:file) } label:{
-                            Label(file.deletingPathExtension().lastPathComponent,systemImage:"play.circle.fill").font(.headline)
+                HStack {
+                    Text("Saved programmes").font(.title3.bold())
+                    Spacer()
+                    if !r.files.isEmpty || !r.recordingQuery.isEmpty {
+                        TextField("Find a recording",text:$r.recordingQuery).textFieldStyle(.roundedBorder).frame(width:190)
+                        if !r.recordingQuery.isEmpty {
+                            Button { r.recordingQuery = "" } label: { Image(systemName:"xmark.circle.fill") }
+                                .accessibilityLabel("Clear recording search").help("Clear recording search")
                         }
-                        Spacer()
-                        Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label:{ Image(systemName:"folder") }
-                    }.padding(.vertical,12)
-                    Divider()
+                    }
+                }.padding(.vertical,10)
+                if r.matchingFiles.isEmpty {
+                    Text(r.files.isEmpty ? "Saved programmes will appear here." : "No matching recordings.")
+                        .foregroundStyle(.secondary).padding(20)
+                }
+                LazyVStack(spacing:0) {
+                    ForEach(r.matchingFiles,id:\.self) { file in
+                        let name = file.deletingPathExtension().lastPathComponent
+                        HStack {
+                            Button { r.play(file:file) } label:{
+                                Label(name,systemImage:"play.circle.fill").font(.headline)
+                            }
+                            Spacer()
+                            Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label:{ Image(systemName:"folder") }
+                                .accessibilityLabel("Show " + name + " in Finder")
+                        }.padding(.vertical,12)
+                        Divider()
+                    }
                 }
             }
         }.padding(28).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
@@ -315,7 +333,7 @@ extension Home {
                 }
             }
             Divider()
-            Text("Recording queue and library").font(.title3.bold())
+            if !r.queue.isEmpty { Text("Recording queue").font(.title3.bold()) }
         }.frame(maxWidth:.infinity,alignment:.leading).padding(.bottom,12)
     }
 }

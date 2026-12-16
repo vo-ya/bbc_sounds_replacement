@@ -122,6 +122,8 @@ The on-demand directory covers more stations than the live sidebar. The BBC sets
 
 Open **Recordings** to manage the queue, play completed files or reveal them in Finder. Relay saves M4A files in `~/Music/Relay` at roughly 145 MB per hour. The queue survives restarts. A missed start can still be recovered while it remains in the rewind window.
 
+Use **Find a recording** to filter saved programmes by filename. The queue and series subscriptions stay visible. Click the × beside the search field to clear it.
+
 Series subscriptions check schedules every ten minutes. Relay matches the station and BBC programme identifier, falling back to the title when necessary. It skips previously recorded episode IDs. Schedule changes or inconsistent BBC metadata can cause missed or duplicate recordings.
 
 Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a successful automatic save, Relay moves older recordings from that subscription to the Mac’s Trash. Manual saves are excluded. **Cancel** skips one airing. **Unsubscribe** stops future automatic recordings and leaves saved files alone.
