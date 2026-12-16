@@ -274,10 +274,17 @@ actor SampleLoader {
         precondition(!browsing.busy && browsing.section == browsing.home)
         await library.refreshShows { _ in BBC.Page(total:1,data:[item]) }
         precondition(library.latest["show"]?.id == item.id)
+        let offline = Catalogue(defaults:defaults)
+        await offline.refreshShows { _ in throw URLError(.notConnectedToInternet) }
+        precondition(offline.latest["show"]?.id == item.id && offline.followingErrors.contains("show"))
+        offline.toggleShow("show",title:"Test series")
+        offline.toggleShow("show",title:"Test series")
+        precondition(Catalogue(defaults:defaults).latest.isEmpty)
         await library.refreshShows { _ in throw URLError(.timedOut) }
         precondition(library.followingErrors.contains("show") && library.latest["show"]?.id == item.id)
         await library.refreshShows { _ in BBC.Page(total:0,data:[]) }
         precondition(library.latest.isEmpty && library.followingErrors.isEmpty)
+        precondition(Catalogue(defaults:defaults).latest.isEmpty)
         library.toggleShow("show",title:"Test series")
         precondition(Catalogue(defaults:defaults).followed.isEmpty && library.home == .stations)
         let probe = RefreshProbe()

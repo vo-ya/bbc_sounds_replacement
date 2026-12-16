@@ -239,6 +239,7 @@ enum BBC {
         if followed.contains(where:{ $0.id == id }) {
             followed.removeAll { $0.id == id }
             latest[id] = nil
+            saveLatest()
             followingErrors.remove(id)
         } else {
             followed.append(Followed(id:id,title:title))
@@ -246,13 +247,21 @@ enum BBC {
         defaults.set(try? JSONEncoder().encode(followed),forKey:"followedShows")
     }
 
+    private func saveLatest() {
+        defaults.set(try? JSONEncoder().encode(latest),forKey:"latestFollowedEpisodes")
+    }
     func refreshShows(loader:@escaping @Sendable (String) async throws -> BBC.Page = {
         try await BBC.episodes($0,offset:0)
     }) async {
         let key = UUID()
         refreshID = key
         refreshing = true
-        defer { if refreshID == key { refreshing = false } }
+        defer {
+            if refreshID == key {
+                refreshing = false
+                saveLatest()
+            }
+        }
         var pending = followed.map(\.id).makeIterator()
         await withTaskGroup(of:(String,BBC.Page?).self) { group in
             func enqueue() {
@@ -336,6 +345,12 @@ enum BBC {
         followed = Self.restore(defaults.data(forKey:"followedShows"),name:\.title)
         self.loadStation = loadStation
         favourites = Self.restore(defaults.data(forKey:"demandStations"),name:\.short_title)
+        if let data = defaults.data(forKey:"latestFollowedEpisodes"),
+           let cached = try? JSONDecoder().decode([String:DecodedRow<Listing>].self,from:data) {
+            for show in followed {
+                if let item = cached[show.id]?.item, !item.id.isEmpty, !item.title.isEmpty { latest[show.id] = item }
+            }
+        }
     }
 
     private static func restore<T:Decodable & Identifiable>(_ data:Data?, name:KeyPath<T,String>) -> [T] where T.ID == String {
