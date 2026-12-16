@@ -129,9 +129,7 @@ struct Home: View {
         VStack(alignment:.leading,spacing:14) {
             Label("Relay",systemImage:"waveform").font(.system(size:26,weight:.black)).foregroundStyle(orange)
             Button {
-                r.library = false
-                r.onDemand = true
-                catalogue.section = catalogue.home
+                r.openOnDemand()
             } label:{
                 Label("On demand",systemImage:"play.rectangle.fill")
                     .font(.headline).foregroundStyle(r.onDemand && !r.library ? orange : .white)

@@ -45,6 +45,18 @@ import AVFoundation
         precondition(screen.contains(window.frame))
         let source = radio.player.currentItem
         let home = Home(r:radio,catalogue:menu.catalogue,mini:mini)
+        let browse = home.catalogue
+        browse.section = .results
+        browse.selection = ("show","Example")
+        let rows = try JSONDecoder().decode([Listing].self,from:Data(#"[{"id":"one","titles":{"primary":"First"}},{"id":"two","titles":{"primary":"Second"}}]"#.utf8))
+        browse.apply(.init(total:3,data:[rows[0]]),more:false)
+        browse.apply(.init(total:3,data:[rows[1]]),more:true)
+        browse.episodeFilter = "Second"
+        radio.openRecordings()
+        radio.openOnDemand()
+        precondition(radio.onDemand && !radio.library)
+        precondition(browse.section == .results && browse.selection?.0 == "show")
+        precondition(browse.nextOffset == 2 && browse.matchingEpisodes.first?.id == "two" && !browse.busy)
         home.mini.toggle(r:radio,catalogue:home.catalogue) {}
         precondition(menu.mini.panel != nil && menu.mini.panel === home.mini.panel)
         menu.mini.toggle(r:radio,catalogue:menu.catalogue) {}

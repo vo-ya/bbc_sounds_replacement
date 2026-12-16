@@ -165,8 +165,7 @@ extension Show.Programme {
     func browseEpisodes(_ show:Show, in catalogue:Catalogue) {
         guard let id = show.containerID else { return }
         details = nil
-        library = false
-        onDemand = true
+        openOnDemand()
         catalogue.open((id,show.title))
     }
     @Published var station = Station.all[0] {
@@ -181,6 +180,10 @@ extension Show.Programme {
         }
     }
     @Published var library = false
+    func openOnDemand() {
+        library = false
+        onDemand = true
+    }
     func openRecordings() {
         refresh()
         library = true
