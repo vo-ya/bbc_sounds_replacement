@@ -286,9 +286,15 @@ struct Home: View {
         }.padding(28).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
     }
     var player: some View {
-        HStack(spacing:18) {
+        let show = r.programme(at:r.listeningDate)
+        let title = r.episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
+            ?? show?.title ?? r.playing?.name ?? "Ready to listen"
+        return HStack(spacing:18) {
             VStack(alignment:.leading,spacing:4) {
-                Text(r.episode?.title ?? r.local?.deletingPathExtension().lastPathComponent ?? r.playing?.name ?? "Ready to listen").font(.headline).lineLimit(1)
+                if show != nil, let station = r.playing {
+                    Text("BBC " + station.name).font(.caption).foregroundStyle(orange)
+                }
+                Text(title).font(.headline).lineLimit(1).help(title)
                 Text(r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
             }.frame(width:160,alignment:.leading)
             Button { r.seek(r.position-30) } label:{ Image(systemName:"gobackward.30").font(.title2) }

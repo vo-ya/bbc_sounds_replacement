@@ -59,7 +59,7 @@ struct RelayMenu: View {
 
     private var loaded: Bool { r.player.currentItem != nil }
     private var station: Station? { loaded ? r.playing : r.station }
-    private var date: Date { r.pending ?? (r.length > 0 ? r.clock : r.now) }
+    private var date: Date { r.listeningDate }
     private var show: Show? { loaded ? r.programme(at:date) : r.current }
     private var imageURL: URL? { loaded ? r.episode?.image ?? show?.image : show?.image }
     private var cover: (url:URL,image:NSImage,color:Color)? {

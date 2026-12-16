@@ -277,6 +277,7 @@ extension Show.Programme {
         return elapsed(value) + " of " + elapsed(length)
     }
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
+    var listeningDate: Date { pending ?? (length > 0 ? clock : now) }
     init(automaticUpdates:Bool = false, preferences:UserDefaults = .standard) {
         self.preferences = preferences
         if let id = preferences.string(forKey:"selectedStation"),

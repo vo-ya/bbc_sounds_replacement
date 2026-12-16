@@ -71,6 +71,9 @@ actor ScheduleProbe {
         radio.station = Station.all[2]
         precondition(radio.query.isEmpty && !radio.upcoming && radio.shows.isEmpty)
         precondition(radio.programme(at:now)?.id == rows[0].id)
+        radio.pending = now.addingTimeInterval(-3600)
+        precondition(radio.programme(at:radio.listeningDate) == nil)
+        radio.pending = nil
         radio.playing = nil
         let reopenedStation = Radio(preferences:prefs)
         precondition(reopenedStation.station == Station.all[2] && reopenedStation.player.currentItem == nil)
