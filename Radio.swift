@@ -237,6 +237,7 @@ struct Show: Codable, Identifiable {
         subscriptions = restored(Subscription.self,key:"subscriptions").compactMap { stored in
             guard valid.contains(stored.service), seen.insert(stored.id).inserted else { return nil }
             var item = stored
+            if !Subscription.retentionLimits.contains(item.limit) { item.limit = 0 }
             item.pending = stored.pending.filter {
                 $0.service_id == stored.service && $0.seriesID == stored.id && $0.end > $0.start
                     && queued.insert($0.id).inserted

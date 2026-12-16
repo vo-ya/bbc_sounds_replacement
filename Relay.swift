@@ -274,7 +274,7 @@ extension Home {
                 Text("Record future episodes on " + show.station.name)
                 Text("Keep Relay open and Mac awake. Only record where permitted.")
                 Text("Older automatic recordings move to Trash.")
-                ForEach([0,7,14,30],id:\.self) { limit in
+                ForEach([0] + Subscription.retentionLimits,id:\.self) { limit in
                     Button(limit == 0 ? "Keep all episodes" : "Keep latest \(limit)") {
                         r.subscribe(show,limit:limit)
                     }
@@ -303,7 +303,7 @@ extension Home {
                         Spacer()
                         Picker("Keep",selection:$item.limit) {
                             Text("All").tag(0)
-                            ForEach([7,14,30],id:\.self) { Text("Latest \($0)").tag($0) }
+                            ForEach(Subscription.retentionLimits,id:\.self) { Text("Latest \($0)").tag($0) }
                         }.frame(width:145)
                         Button("Unsubscribe") {
                             let key = item.id

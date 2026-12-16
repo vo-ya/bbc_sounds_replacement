@@ -256,18 +256,44 @@ actor ScheduleProbe {
             precondition(visible.contains { $0.lastPathComponent == filename })
         }
         for i in 0..<32 {
-            let url = folder.appendingPathComponent(String(i))
+            let url = folder.appendingPathComponent("\(i).m4a")
             try Data().write(to:url)
             if i != 0 { sub.copies.append(.init(url,start:now.addingTimeInterval(Double(i)))!) }
         }
         sub = try JSONDecoder().decode(Subscription.self,from:JSONEncoder().encode(sub))
+        var damaged = sub
+        damaged.limit = 1
+        var removals = [URL]()
+        try damaged.prune(in:folder) { removals.append($0) }
+        precondition(removals.isEmpty, "Unexpected retention limits must not delete recordings")
+        radio.subscriptions = [damaged]
+        precondition(Radio(preferences:prefs).subscriptions.first?.limit == 0)
+        damaged = sub
+        damaged.copies.append(damaged.copies.last!)
+        let nested = folder.appendingPathComponent("other.m4a")
+        try FileManager.default.createDirectory(at:nested,withIntermediateDirectories:false)
+        let outside = nested.appendingPathComponent("outside.m4a")
+        try Data().write(to:outside)
+        let link = folder.appendingPathComponent("link.m4a")
+        try FileManager.default.createSymbolicLink(at:link,withDestinationURL:outside)
+        let replaced = folder.appendingPathComponent("replaced.m4a")
+        try Data().write(to:replaced)
+        damaged.copies.append(.init(replaced,start:now)!)
+        try FileManager.default.setAttributes([.creationDate:now.addingTimeInterval(-86400)],ofItemAtPath:replaced.path)
+        for unsafe in [nested,outside,link] {
+            damaged.copies.append(.init(unsafe,start:now)!)
+        }
+        damaged.limit = 30
+        try damaged.prune(in:folder) { removals.append($0) }
+        precondition(removals.map(\.lastPathComponent) == ["1.m4a"])
+        precondition(damaged.copies.first?.url.lastPathComponent == "31.m4a")
         for limit in [0,30,14,7] {
             sub.limit = limit
-            try sub.prune { try FileManager.default.removeItem(at:$0) }
+            try sub.prune(in:folder) { try FileManager.default.removeItem(at:$0) }
             precondition(sub.copies.count == (limit == 0 ? 31 : limit))
-            precondition(FileManager.default.fileExists(atPath:folder.appendingPathComponent("0").path))
+            precondition(FileManager.default.fileExists(atPath:folder.appendingPathComponent("0.m4a").path))
         }
-        precondition(sub.copies.last?.url.lastPathComponent == "25")
+        precondition(sub.copies.last?.url.lastPathComponent == "25.m4a")
         print("Series tests passed")
     }
 }

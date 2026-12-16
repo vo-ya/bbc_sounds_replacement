@@ -13,6 +13,7 @@ extension Show {
 }
 
 struct Subscription: Identifiable, Codable {
+    static let retentionLimits = [7,14,30]
     let id, title, service: String
     let since: Date
     var limit: Int
@@ -30,8 +31,12 @@ struct Subscription: Identifiable, Codable {
             self.start = start
             created = date
         }
-        var unchanged: Bool {
-            (try? url.resourceValues(forKeys:[.creationDateKey]).creationDate) == created
+        func recordingID(in folder:URL) -> NSObject? {
+            let candidate = folder.appendingPathComponent(url.lastPathComponent)
+            guard url.isFileURL, url.pathExtension == "m4a", url.path == candidate.path,
+                  let file = try? candidate.resourceValues(forKeys:[.creationDateKey,.isRegularFileKey,.isSymbolicLinkKey,.fileResourceIdentifierKey]),
+                  file.isRegularFile == true, file.isSymbolicLink == false, file.creationDate == created else { return nil }
+            return file.fileResourceIdentifier as? NSObject
         }
     }
 
@@ -55,9 +60,13 @@ struct Subscription: Identifiable, Codable {
         pending = selected
     }
 
-    mutating func prune(trash:(URL) throws -> Void) throws {
-        guard limit > 0 else { return }
-        copies = copies.filter(\.unchanged).sorted { $0.start > $1.start }
+    mutating func prune(in folder:URL, trash:(URL) throws -> Void) throws {
+        guard Self.retentionLimits.contains(limit) else { return }
+        var retained = Set<NSObject>()
+        copies = copies.sorted { $0.start > $1.start }.filter {
+            guard let id = $0.recordingID(in:folder) else { return false }
+            return retained.insert(id).inserted
+        }
         while copies.count > limit, let last = copies.last {
             try trash(last.url)
             copies.removeLast()
@@ -110,7 +119,7 @@ extension Radio {
             if automatic && created, let copy = Subscription.Copy(job.file,start:job.start) {
                 item.copies.append(copy)
                 do {
-                    try item.prune { url in
+                    try item.prune(in:Self.folder) { url in
                         try FileManager.default.trashItem(at:url,resultingItemURL:nil)
                     }
                 } catch { message = "Couldn’t move older recordings to Trash. " + error.localizedDescription }
