@@ -13,6 +13,8 @@ swiftc -DRELAY_TESTS -module-cache-path "${TMPDIR:-/tmp}/RelayModules" -parse-as
 if [[ "${1:-}" == --offline ]]; then
     swiftc -module-cache-path "${TMPDIR:-/tmp}/RelayModules" -parse-as-library Catalogue.swift Tests/Favourites.swift -o "$dir/favourites"
     "$dir/favourites"
+    swiftc -DRELAY_TESTS -module-cache-path "${TMPDIR:-/tmp}/RelayModules" -parse-as-library *.swift Tests/MiniPlayer.swift -o "$dir/mini"
+    "$dir/mini"
     exit 0
 fi
 swiftc -DRELAY_TESTS -module-cache-path "${TMPDIR:-/tmp}/RelayModules" -parse-as-library Radio.swift Recorder.swift Series.swift Catalogue.swift Tests/Smoke.swift -o "$dir/smoke"

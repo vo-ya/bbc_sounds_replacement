@@ -1,0 +1,30 @@
+import SwiftUI
+import AVFoundation
+
+@main struct MiniPlayerTests {
+    @MainActor static func main() async throws {
+        _ = NSApplication.shared
+        let suite = "MiniTests." + UUID().uuidString
+        let prefs = UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        let radio = Radio(preferences:prefs)
+        radio.player.isMuted = true
+        let screen = NSRect(x:0,y:60,width:1024,height:700)
+        let mini = MiniPlayerPanel { _ in screen }
+        let menu = RelayMenu(r:radio,catalogue:Catalogue(defaults:prefs),mini:mini)
+        let view = NSHostingView(rootView:menu)
+        let window = NSPanel(contentRect:NSRect(origin:screen.origin,size:view.fittingSize),
+                             styleMask:[.titled,.closable,.nonactivatingPanel],backing:.buffered,defer:false)
+        window.contentView = view
+        window.delegate = mini
+        let idle = view.frame.height
+        radio.player.replaceCurrentItem(with:AVPlayerItem(asset:AVMutableComposition()))
+        for _ in 0..<50 where view.frame.height <= idle {
+            window.layoutIfNeeded()
+            try await Task.sleep(for:.milliseconds(20))
+        }
+        precondition(view.frame.height > idle && view.fittingSize == view.frame.size)
+        precondition(screen.contains(window.frame))
+        print("Mini player fits at screen edge",idle,view.frame.height)
+    }
+}

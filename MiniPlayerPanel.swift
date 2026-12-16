@@ -2,6 +2,19 @@ import SwiftUI
 
 @MainActor final class MiniPlayerPanel: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var panel: NSPanel?
+    private let visibleFrame: @MainActor (NSWindow) -> NSRect?
+
+    init(visibleFrame:@escaping @MainActor (NSWindow) -> NSRect? = { $0.screen?.visibleFrame }) {
+        self.visibleFrame = visibleFrame
+    }
+
+    func windowDidResize(_ notification:Notification) {
+        // SwiftUI keeps the top edge fixed when the transport appears.
+        guard let window = notification.object as? NSPanel,
+              let bounds = visibleFrame(window), window.frame.height <= bounds.height,
+              window.frame.minY < bounds.minY else { return }
+        window.setFrameOrigin(NSPoint(x:window.frame.minX,y:bounds.minY))
+    }
 
     func toggle(r:Radio, catalogue:Catalogue, showMainWindow:@escaping () -> Void) {
         if let panel {

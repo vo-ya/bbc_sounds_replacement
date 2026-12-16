@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 
+#if !RELAY_TESTS
 @main struct Relay: App {
     @StateObject var radio = Radio(automaticUpdates:true)
     @StateObject var catalogue = Catalogue()
@@ -23,6 +24,8 @@ import AVFoundation
         }.menuBarExtraStyle(.window)
     }
 }
+
+#endif
 
 struct PlaybackCommands: Commands {
     @ObservedObject var r: Radio
