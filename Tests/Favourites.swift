@@ -64,6 +64,12 @@ actor SampleLoader {
         precondition(imperfect.data[1].image == nil && imperfect.data[2].image?.path == "/320x180/cover.jpg")
         let ordered = Catalogue(defaults:defaults)
         for episode in imperfect.data { ordered.toggleSaved(episode) }
+        ordered.savedFilter = "M"
+        precondition(ordered.matchingSaved.map(\.id) == ["four","two"])
+        ordered.savedFilter = "none"
+        precondition(ordered.matchingSaved.isEmpty)
+        ordered.savedFilter = ""
+        precondition(ordered.matchingSaved.count == 3)
         ordered.moveSaved("four",.up)
         ordered.moveSaved("one",.down)
         ordered.moveSaved("one",.up)

@@ -57,6 +57,7 @@ extension Home {
             case .stations: favouritesView
             case .following: followingView
             case .saved:
+                let matches = catalogue.matchingSaved
                 if catalogue.savedEpisodes.isEmpty && r.upNext.isEmpty {
                     ContentUnavailableView("No saved episodes",systemImage:"bookmark",
                         description:Text("Click the bookmark beside an episode to save it for later."))
@@ -64,11 +65,17 @@ extension Home {
                     HStack {
                         Text("Saved episodes").font(.title2.bold())
                         Spacer()
+                        TextField("Find saved episodes",text:$catalogue.savedFilter)
+                            .textFieldStyle(.roundedBorder).frame(width:175)
+                        if !catalogue.savedFilter.isEmpty {
+                            Button { catalogue.savedFilter = "" } label: { Image(systemName:"xmark.circle.fill") }
+                                .accessibilityLabel("Clear saved search")
+                        }
                         if !r.upNext.isEmpty {
                             Button("Stop after this episode") { r.stopAfterCurrent() }.foregroundStyle(orange)
-                        } else if catalogue.savedEpisodes.count > 1 {
-                            Button { r.playAll(catalogue.savedEpisodes) } label: {
-                                Label("Play all",systemImage:"play.fill").foregroundStyle(orange)
+                        } else if matches.count > 1 {
+                            Button { r.playAll(matches) } label: {
+                                Label(catalogue.savedFilter.isEmpty ? "Play all" : "Play matches",systemImage:"play.fill").foregroundStyle(orange)
                             }.disabled(r.resolving != nil)
                         }
                     }
@@ -83,10 +90,13 @@ extension Home {
                     }
                     ScrollView {
                         LazyVStack(spacing:14) {
-                            ForEach(catalogue.savedEpisodes) { item in
+                            if matches.isEmpty && !catalogue.savedFilter.isEmpty {
+                                Text("No matching saved episodes.").foregroundStyle(.secondary)
+                            }
+                            ForEach(matches) { item in
                                 HStack {
                                     episodeRow(item)
-                                    if catalogue.savedEpisodes.count > 1 {
+                                    if catalogue.savedEpisodes.count > 1 && catalogue.savedFilter.isEmpty {
                                         Menu {
                                             if catalogue.savedEpisodes.first?.id != item.id {
                                                 Button("Move to Top") { catalogue.moveSaved(item.id,.top) }

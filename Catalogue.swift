@@ -199,6 +199,10 @@ enum BBC {
     }
     @Published var section = Section.stations
     @Published private(set) var savedEpisodes: [Listing]
+    @Published var savedFilter = ""
+    var matchingSaved: [Listing] {
+        savedFilter.isEmpty ? savedEpisodes : savedEpisodes.filter { $0.matches(savedFilter) }
+    }
 
     enum Move { case top, up, down, bottom }
     func moveSaved(_ id:String, _ direction:Move) {
@@ -218,6 +222,7 @@ enum BBC {
     func toggleSaved(_ item:Listing, series:String? = nil) {
         if let index = savedEpisodes.firstIndex(where:{ $0.id == item.id }) {
             savedEpisodes.remove(at:index)
+            if savedEpisodes.isEmpty { savedFilter = "" }
         } else {
             var copy = item
             if let series { copy.container = .init(id:series) }
