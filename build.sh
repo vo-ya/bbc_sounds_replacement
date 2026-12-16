@@ -1,6 +1,17 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
+# The player uses a nonempty, uniquely identified station list at launch.
+awk '
+function invalid(reason) { print FILENAME ":" NR ": " reason; failed=1; exit 1 }
+NF == 0 { next }
+NF < 5 { invalid("expected service, pool, badge, colour and station name") }
+$1 !~ /^[A-Za-z0-9_-]+$/ || $2 !~ /^[0-9]+$/ { invalid("invalid service or stream pool") }
+length($4) != 6 || $4 !~ /^[[:xdigit:]]+$/ { invalid("expected a six-digit hex colour") }
+seen[$1]++ { invalid("duplicate service " $1) }
+{ count++ }
+END { if (!failed && !count) { print "Stations.txt: no stations"; exit 1 } }
+' Stations.txt >&2
 stage=$(mktemp -d .relay-build.XXXXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
 app="$stage/Relay.app/Contents"

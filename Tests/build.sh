@@ -18,4 +18,10 @@ mv Broken.swift Broken.txt
 bash build.sh
 codesign --verify --strict Relay.app
 cmp Stations.txt Relay.app/Contents/Resources/Stations.txt
-echo "Build, failed rebuild and replacement passed"
+for invalid in '' 'bad' 'bbc_one pool 1 FFFFFF One' 'bbc_one 123 1 ZZ9999 One' $'bbc_one 123 1 FFFFFF One\nbbc_one 456 2 111111 Two'; do
+    printf '%s\n' "$invalid" > Stations.txt
+    if bash build.sh > failure.log 2>&1; then echo "Invalid station list accepted"; exit 1; fi
+    grep 'Stations.txt:' failure.log >/dev/null
+    codesign --verify --strict Relay.app
+done
+echo "Build, failed rebuild, replacement and station validation passed"

@@ -19,8 +19,8 @@ struct Station: Identifiable, Hashable {
         return Color(red:Double(n >> 16)/255, green:Double(n >> 8 & 255)/255, blue:Double(n & 255)/255)
     }
     static let all = try! String(contentsOf: Bundle.main.url(forResource:"Stations",withExtension:"txt")!, encoding:.utf8)
-        .split(separator:"\n").map { line in
-            let f = line.split(separator:" ", maxSplits:4).map(String.init)
+        .split(whereSeparator:\.isNewline).filter { !$0.allSatisfy(\.isWhitespace) }.map { line in
+            let f = line.split(maxSplits:4,whereSeparator:\.isWhitespace).map(String.init)
             return Station(id:f[0],pool:f[1],badge:f[2],hex:f[3],name:f[4])
         }
 }
