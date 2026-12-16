@@ -82,6 +82,14 @@ actor SampleLoader {
                 precondition(error.localizedDescription.contains("region") == restricted)
             }
         }
+        let match = Catalogue(defaults:defaults)
+        match.networks = [.init(id:"four",short_title:"Radio 4"),.init(id:"six",short_title:"6 Music")]
+        match.filter = " BBC   4 "
+        precondition(match.stationMatches.map(\.id) == ["four"])
+        match.filter = "music 6"
+        precondition(match.stationMatches.map(\.id) == ["six"])
+        match.filter = "   "
+        precondition(match.stationMatches.count == 2)
         let source = SampleLoader()
         let request = URLRequest(url:URL(string:"https://example.org/fixture")!)
         for (code,expected) in [(0,2),(503,2),(403,1),(429,1),(504,1)] {

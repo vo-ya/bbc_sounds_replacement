@@ -322,6 +322,14 @@ enum BBC {
 
     @Published var picking = false
     @Published var filter = ""
+    var stationMatches: [BBC.Channel] {
+        let terms = filter.split(whereSeparator:\.isWhitespace)
+        guard !terms.isEmpty else { return networks }
+        return networks.filter { station in
+            let name = "BBC " + station.short_title
+            return terms.allSatisfy { name.localizedStandardContains($0) }
+        }
+    }
     @Published var directoryError = false
     @Published private(set) var favourites: [BBC.Channel]
     @Published private(set) var feeds = [String:BBC.Page]()

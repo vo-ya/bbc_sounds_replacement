@@ -10,7 +10,13 @@ extension Home {
                 Button("Done") { catalogue.picking = false }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
-            TextField("Find a station",text:$catalogue.filter).textFieldStyle(.roundedBorder)
+            HStack {
+                TextField("Find a station",text:$catalogue.filter).textFieldStyle(.roundedBorder)
+                if !catalogue.filter.isEmpty {
+                    Button { catalogue.filter = "" } label: { Image(systemName:"xmark.circle.fill") }
+                        .accessibilityLabel("Clear station search").buttonStyle(.plain)
+                }
+            }
             if catalogue.directoryError {
                 Button("Station list unavailable · Retry") { Task { await catalogue.directory() } }
                     .foregroundStyle(orange)
@@ -18,9 +24,7 @@ extension Home {
                 ProgressView().controlSize(.small)
             }
             ScrollView {
-                let matches = catalogue.networks.filter {
-                    catalogue.filter.isEmpty || $0.short_title.localizedCaseInsensitiveContains(catalogue.filter)
-                }
+                let matches = catalogue.stationMatches
                 if matches.isEmpty && !catalogue.networks.isEmpty { Text("No matching stations").padding() }
                 LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6) {
                     ForEach(matches) { station in
