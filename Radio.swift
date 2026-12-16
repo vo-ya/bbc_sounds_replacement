@@ -207,6 +207,10 @@ extension Show.Programme {
     @Published private(set) var upNext: ArraySlice<Listing> = []
     typealias Resolver = @MainActor (Listing) async throws -> URL
     private var playlistResolver: Resolver = BBC.stream
+    func playNext() {
+        guard let next = upNext.first else { return }
+        listen(next,then:upNext.dropFirst(),resolve:playlistResolver)
+    }
     func stopAfterCurrent() {
         upNext = []
         playlistResolver = BBC.stream
@@ -667,9 +671,7 @@ extension Show.Programme {
                 if wantsPlay {
                     checkpoint()
                     wantsPlay = false
-                    if let next = upNext.first {
-                        listen(next,then:upNext.dropFirst(),resolve:playlistResolver)
-                    }
+                    playNext()
                 }
             } else if wantsPlay && !live && instant.timeIntervalSince(lastCheckpoint) >= 15 {
                 checkpoint()

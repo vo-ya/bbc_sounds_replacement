@@ -57,7 +57,7 @@ extension Home {
             case .stations: favouritesView
             case .following: followingView
             case .saved:
-                if catalogue.savedEpisodes.isEmpty {
+                if catalogue.savedEpisodes.isEmpty && r.upNext.isEmpty {
                     ContentUnavailableView("No saved episodes",systemImage:"bookmark",
                         description:Text("Click the bookmark beside an episode to save it for later."))
                 } else {
@@ -70,6 +70,15 @@ extension Home {
                             Button { r.playAll(catalogue.savedEpisodes) } label: {
                                 Label("Play all",systemImage:"play.fill").foregroundStyle(orange)
                             }.disabled(r.resolving != nil)
+                        }
+                    }
+                    if let next = r.upNext.first {
+                        HStack {
+                            Text("Up next · " + next.title).lineLimit(1).help(next.title)
+                            Spacer()
+                            Button { r.playNext() } label: {
+                                Label("Skip to next",systemImage:"forward.end.fill")
+                            }.fixedSize().foregroundStyle(orange)
                         }
                     }
                     ScrollView {

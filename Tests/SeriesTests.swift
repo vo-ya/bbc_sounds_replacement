@@ -268,6 +268,17 @@ actor ScheduleProbe {
             playlistRadio.tick()
         }
         precondition(played == ["alpha","beta"] && playlistRadio.upNext.first?.id == "gamma")
+        playlistRadio.playNext()
+        playlistRadio.playNext()
+        await playlistRadio.streamRequest?.value
+        precondition(played == ["alpha","beta","gamma"] && playlistRadio.upNext.isEmpty)
+        playlistRadio.playAll(list) { _ in audioURL }
+        await playlistRadio.streamRequest?.value
+        let uninterrupted = playlistRadio.player.currentItem
+        playlistRadio.stopAfterCurrent()
+        precondition(playlistRadio.upNext.isEmpty && playlistRadio.player.currentItem === uninterrupted && playlistRadio.wantsPlay)
+        playlistRadio.playAll(list) { _ in audioURL }
+        await playlistRadio.streamRequest?.value
         playlistRadio.play(file:audioURL)
         precondition(playlistRadio.upNext.isEmpty)
         playlistRadio.player.pause()
