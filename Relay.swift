@@ -427,7 +427,17 @@ struct Home: View {
                 if show != nil, let station = r.playing {
                     Text("BBC " + station.name).font(.caption).foregroundStyle(orange)
                 }
-                Text(title).font(.headline).lineLimit(1).help(title)
+                if let playing = r.playing {
+                    Button { r.showPlayingStation() } label: {
+                        HStack(spacing:4) {
+                            Text(title).font(.headline).lineLimit(1)
+                            Image(systemName:"chevron.right").font(.caption2)
+                        }
+                    }.help("Show " + playing.name + " guide · " + title)
+                        .accessibilityLabel("Show guide for " + playing.name + ", " + title)
+                } else {
+                    Text(title).font(.headline).lineLimit(1).help(title)
+                }
                 Text(r.waitingForEpisode ? "Loading episode…" : r.retry != nil ? "Retry playback" : r.player.currentItem == nil ? "Select a station" : !r.wantsPlay ? "Paused" : r.player.timeControlStatus != .playing ? "Buffering…" : r.live ? time(r.clock) : elapsed(r.position)).foregroundStyle(.secondary)
             }.frame(width:160,alignment:.leading)
             Button { r.seek(r.position-30) } label:{ Image(systemName:"gobackward.30").font(.title2) }

@@ -53,6 +53,14 @@ import AVFoundation
         radio.forgetPosition(.file(testFile))
         precondition(Radio(preferences:prefs).resumePosition(.file(testFile)) == nil)
         let home = Home(r:radio,catalogue:menu.catalogue,mini:mini)
+        radio.playing = Station.all[2]
+        radio.library = true
+        radio.upcoming = true
+        radio.query = "Old filter"
+        radio.showPlayingStation()
+        precondition(!radio.library && !radio.onDemand && radio.station == radio.playing)
+        precondition(!radio.upcoming && radio.query.isEmpty && radio.player.currentItem === source)
+        radio.playing = nil
         let browse = home.catalogue
         browse.section = .results
         browse.selection = ("show","Example")

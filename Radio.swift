@@ -181,6 +181,13 @@ extension Show.Programme {
         }
     }
     @Published var library = false
+    func showPlayingStation() {
+        guard let playing else { return }
+        station = playing
+        upcoming = false
+        query = ""
+        openGuide()
+    }
     func openGuide() {
         library = false
         onDemand = false
