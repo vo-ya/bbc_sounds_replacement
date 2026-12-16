@@ -48,7 +48,11 @@ struct Show: Codable, Identifiable {
         }
     }
     var image: URL? {
-        programme.images?.first.flatMap { URL(string:$0.url.replacingOccurrences(of:"{recipe}",with:"640x360")) }
+        for art in programme.images ?? [] {
+            if let url = URL(string:art.url.replacingOccurrences(of:"{recipe}",with:"640x360")),
+               url.scheme == "https", url.host != nil { return url }
+        }
+        return nil
     }
     var station: Station { Station.all.first { $0.id == service_id }! }
     static func recordingName(title:String, pid:String) -> String {
@@ -86,19 +90,38 @@ struct Show: Codable, Identifiable {
         return try decodeSchedule(data,station:station)
     }
     static func decodeSchedule(_ data:Data, station:Station) throws -> [Show] {
-        struct Row: Decodable {
-            let show: Show?
-            init(from decoder:Decoder) { show = try? Show(from:decoder) }
-        }
-        struct Result: Decodable { let data: [Row] }
+        struct Result: Decodable { let data: [DecodedRow<Show>] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let rows = try decoder.decode(Result.self,from:data).data
-        let listings = rows.compactMap(\.show).filter {
-            $0.service_id == station.id && $0.end > $0.start && !$0.title.isEmpty
+        let listings = rows.compactMap(\.item).filter {
+            $0.service_id == station.id && $0.end > $0.start && !$0.pid.isEmpty &&
+                !$0.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
         }
         guard !listings.isEmpty else { throw URLError(.cannotDecodeContentData) }
         return listings
+    }
+}
+
+extension Show.Programme.Titles {
+    init(from decoder:Decoder) throws {
+        let fields = try decoder.container(keyedBy:CodingKeys.self)
+        primary = try fields.decode(String.self,forKey:.primary)
+        secondary = try? fields.decode(String.self,forKey:.secondary)
+    }
+}
+
+extension Show.Programme {
+    init(from decoder:Decoder) throws {
+        let fields = try decoder.container(keyedBy:CodingKeys.self)
+        titles = try fields.decode(Titles.self,forKey:.titles)
+        let episode = try? fields.decode(String.self,forKey:.id)
+        id = episode?.isEmpty == true ? nil : episode
+        let parents = try? fields.decode([DecodedRow<Parent>].self,forKey:.ancestors)
+        ancestors = parents?.compactMap(\.item).filter { !$0.id.isEmpty }
+        let artwork = try? fields.decode([DecodedRow<Artwork>].self,forKey:.images)
+        images = artwork?.compactMap(\.item)
+        synopses = try? fields.decode(Summary.self,forKey:.synopses)
     }
 }
 

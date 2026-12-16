@@ -1,7 +1,7 @@
 import Foundation
 import Combine
 
-private struct DecodedRow<Value:Decodable>: Decodable {
+struct DecodedRow<Value:Decodable>: Decodable {
     let item: Value?
     init(from decoder:Decoder) { item = try? Value(from:decoder) }
 }

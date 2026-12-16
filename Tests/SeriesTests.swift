@@ -46,6 +46,19 @@ actor ScheduleProbe {
         let decoded = try Show.decodeSchedule(mixed,station:Station.all[0])
         precondition(decoded.map(\.id) == [first.id])
         precondition((try? Show.decodeSchedule(mixed,station:Station.all[1])) == nil)
+        let partialGuide = Data(#"""
+        {"data":[{"pid":"live","service_id":"bbc_radio_fourfm","start":"2026-07-01T12:00:00Z",
+         "end":"2026-07-01T13:00:00Z","programme":{"id":"","titles":{"primary":"News","secondary":42},
+         "ancestors":[null,{"type":"brand","id":""},{"type":"brand","id":"brand"}],
+         "images":[{},null,{"url":"bad"},{"url":"https://ichef.bbci.co.uk/{recipe}/art.jpg"}],"synopses":[]}},
+         {"pid":"missing","service_id":"bbc_radio_fourfm","start":"2026-07-01T13:00:00Z",
+          "end":"2026-07-01T14:00:00Z","programme":{"titles":{}}}]}
+        """#.utf8)
+        let usable = try Show.decodeSchedule(partialGuide,station:Station.all[0])
+        precondition(usable.count == 1 && usable[0].title == "News" && usable[0].episodeID == "live")
+        precondition(usable[0].containerID == "brand" && usable[0].image?.path == "/640x360/art.jpg")
+        let restoredShow = try JSONDecoder().decode(Show.self,from:JSONEncoder().encode(usable[0]))
+        precondition(restoredShow.seriesID == usable[0].seriesID && restoredShow.image == usable[0].image)
         let suite = "RelayTests." + UUID().uuidString
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
