@@ -165,6 +165,15 @@ extension Show.Programme {
     }
     @Published var library = false
     @Published var onDemand = false
+    private var openedMainWindow = false
+    func openMainWindow(_ catalogue:Catalogue) {
+        guard !openedMainWindow else { return }
+        openedMainWindow = true
+        if !catalogue.followed.isEmpty {
+            catalogue.section = .following
+            onDemand = true
+        }
+    }
     @Published var episode: Listing?
     @Published private(set) var requestedEpisode: Listing?
     var resolving: String? { requestedEpisode?.id }

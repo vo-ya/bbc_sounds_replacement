@@ -76,12 +76,7 @@ struct Home: View {
             Divider()
             player
         }.background(ink).tint(orange).buttonStyle(.plain)
-        .onAppear {
-            if !catalogue.followed.isEmpty {
-                catalogue.section = .following
-                r.onDemand = true
-            }
-        }
+        .onAppear { r.openMainWindow(catalogue) }
         .task(id:r.recordingServices) {
             while !Task.isCancelled {
                 await r.scan()

@@ -97,6 +97,18 @@ actor ScheduleProbe {
         prefs.set("no-longer-listed",forKey:"selectedStation")
         precondition(Radio(preferences:prefs).station == Station.all[0])
         radio.station = Station.all[0]
+        let catalogue = Catalogue(defaults:prefs)
+        catalogue.toggleShow("show",title:"Show")
+        radio.openMainWindow(catalogue)
+        precondition(radio.onDemand && catalogue.section == .following)
+        radio.onDemand = false
+        radio.openMainWindow(catalogue)
+        precondition(!radio.onDemand)
+        radio.library = true
+        catalogue.section = .results
+        radio.openMainWindow(catalogue)
+        precondition(radio.library && catalogue.section == .results)
+        radio.library = false
         radio.volume = 0.25
         radio.toggleMute()
         precondition(radio.player.isMuted && radio.player.volume == 0.25)
