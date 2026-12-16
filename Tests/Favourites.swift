@@ -144,6 +144,20 @@ actor SampleLoader {
         precondition(Catalogue(defaults:defaults).savedEpisodes.isEmpty && bookmarks.followed.count == 1)
         let feedItem = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"Test series"},"container":{"type":"brand","id":"show"}}"#.utf8))
         precondition(feedItem.container?.id == library.followed.first?.id)
+        let gate = AsyncStream<Void>.makeStream()
+        let racing = Catalogue(defaults:damaged,loadStation:{ _ in
+            for await _ in gate.stream { break }
+            throw URLError(.timedOut)
+        })
+        let batch = Task { await racing.fetchFavourites(only:"one") }
+        for _ in 0..<100 where !racing.fetching { try await Task.sleep(for:.milliseconds(10)) }
+        precondition(racing.fetching)
+        racing.selection = ("network:one","One")
+        racing.load { _,_ in BBC.Page(total:1,data:[item]) }
+        await racing.request?.value
+        gate.continuation.finish()
+        await batch.value
+        precondition(racing.feeds["one"]?.data.first?.id == item.id && racing.failed.isEmpty)
         let more = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"second","titles":{"primary":"Next"}}"#.utf8))
         let mixed = #"[null,{},{"id":"","titles":{"primary":"Empty"}},{"id":"one","titles":{"primary":"First"}},{"id":"one","titles":{"primary":"Repeat"}}]"#
         let partial = try JSONDecoder().decode(BBC.Page.self,from:Data(#"{"total":6,"data":\#(mixed)}"#.utf8))

@@ -343,6 +343,7 @@ enum BBC {
         guard !fetching else { return }
         if favourites.contains(where:{ $0.id == station.id }) {
             favourites.removeAll { $0.id == station.id }
+            feedRequests[station.id] = nil
             feeds[station.id] = nil
             updated[station.id] = nil
             failed.remove(station.id)
@@ -352,8 +353,9 @@ enum BBC {
         defaults.set(try? JSONEncoder().encode(favourites),forKey:"demandStations")
     }
 
-    private func updateFeed(_ id:String, page:BBC.Page?) {
-        guard favourites.contains(where:{ $0.id == id }) else { return }
+    private var feedRequests = [String:UUID]()
+    private func updateFeed(_ id:String, page:BBC.Page?, request:UUID) {
+        guard feedRequests[id] == request, favourites.contains(where:{ $0.id == id }) else { return }
         guard let page else { failed.insert(id); return }
         feeds[id] = page
         updated[id] = Date()
@@ -363,6 +365,8 @@ enum BBC {
     func fetchFavourites(only station:String? = nil) async {
         let ids = favourites.map(\.id).filter { station == nil || $0 == station }
         guard !fetching, !ids.isEmpty else { return }
+        let batch = UUID()
+        for id in ids { feedRequests[id] = batch }
         fetchingIDs = Set(ids)
         completed = 0
         defer { fetchingIDs = [] }
@@ -377,7 +381,7 @@ enum BBC {
             }
             for await (id,page) in group {
                 guard !Task.isCancelled else { break }
-                updateFeed(id,page:page)
+                updateFeed(id,page:page,request:batch)
                 completed += 1
                 if let next = remaining.next() { enqueue(next) }
             }
@@ -441,6 +445,8 @@ enum BBC {
         let offset = more ? nextOffset : 0
         let network = selection?.0
         let station = !more && network?.hasPrefix("network:") == true ? network.map { String($0.dropFirst(8)) } : nil
+        let token = UUID()
+        if let station { feedRequests[station] = token }
         request = Task {
             defer { if !Task.isCancelled { busy = false } }
             do {
@@ -449,7 +455,7 @@ enum BBC {
                     let page = try await loader(show.0,offset)
                     try Task.checkCancellation()
                     apply(page,more:more)
-                    if let station { updateFeed(station,page:page) }
+                    if let station { updateFeed(station,page:page,request:token) }
                 } else {
                     let hits = try await findShows(searchTerm)
                     try Task.checkCancellation()
@@ -459,7 +465,7 @@ enum BBC {
                 }
             } catch {
                 if !Task.isCancelled {
-                    if let station { updateFeed(station,page:nil) }
+                    if let station { updateFeed(station,page:nil,request:token) }
                     self.error = "Couldn’t load the BBC catalogue. Try again."
                 }
             }
