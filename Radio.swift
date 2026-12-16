@@ -92,7 +92,23 @@ struct Show: Codable, Identifiable {
     static func decodeSchedule(_ data:Data, station:Station) throws -> [Show] {
         struct Result: Decodable { let data: [DecodedRow<Show>] }
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        // Foundation's ISO decoder can roll February 30 into March or ignore
+        // trailing text. Neither should produce a playable or recordable slot.
+        func timestamp(_ format:String) -> DateFormatter {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier:"en_US_POSIX")
+            formatter.dateFormat = format
+            formatter.isLenient = false
+            return formatter
+        }
+        let whole = timestamp("yyyy-MM-dd'T'HH:mm:ssXXXXX")
+        let fractional = timestamp("yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX")
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let value = try decoder.singleValueContainer().decode(String.self)
+            let formatter = value.contains(".") ? fractional : whole
+            guard let date = formatter.date(from:value) else { throw URLError(.cannotParseResponse) }
+            return date
+        }
         let rows = try decoder.decode(Result.self,from:data).data
         let listings = rows.compactMap(\.item).filter {
             $0.service_id == station.id && $0.end > $0.start && !$0.pid.isEmpty &&

@@ -60,6 +60,16 @@ actor ScheduleProbe {
         precondition(usable[0].containerID == "brand" && usable[0].image?.path == "/640x360/art.jpg")
         let restoredShow = try JSONDecoder().decode(Show.self,from:JSONEncoder().encode(usable[0]))
         precondition(restoredShow.seriesID == usable[0].seriesID && restoredShow.image == usable[0].image)
+        let fractional = Data(#"""
+        {"data":[{"pid":"f","service_id":"bbc_radio_fourfm","start":"2026-07-01T13:00:00.125+01:00",
+        "end":"2026-07-01T13:01:00Z","programme":{"titles":{"primary":"Time"}}},
+        {"pid":"bad","service_id":"bbc_radio_fourfm","start":"2026-02-30T00:00:00Z","end":"2026-07-01T14:00:00Z",
+         "programme":{"titles":{"primary":"Invalid"}}},
+        {"pid":"trailing","service_id":"bbc_radio_fourfm","start":"2026-07-01T12:00:00Zbad","end":"2026-07-01T14:00:00Z",
+         "programme":{"titles":{"primary":"Invalid"}}}]}
+        """#.utf8)
+        let precise = try Show.decodeSchedule(fractional,station:Station.all[0])
+        precondition(precise.count == 1 && precise[0].end.timeIntervalSince(precise[0].start) == 3659.875)
         let suite = "RelayTests." + UUID().uuidString
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
