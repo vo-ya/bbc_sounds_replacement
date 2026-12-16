@@ -183,6 +183,16 @@ extension Show.Programme {
     @Published var active = Set<String>()
     let player = AVPlayer()
     private let preferences: UserDefaults
+    static let playbackSpeeds: [Float] = [0.75,1,1.25,1.5,1.75,2]
+    @Published private(set) var playbackSpeed: Float = 1
+    func setPlaybackSpeed(_ value:Float) {
+        guard Self.playbackSpeeds.contains(value) else { return }
+        playbackSpeed = value
+        preferences.set(value,forKey:"playbackSpeed")
+        guard !live else { return }
+        player.defaultRate = value
+        if player.rate != 0 { player.rate = value }
+    }
     @Published private(set) var muted = false
     @Published var volume: Double = 1 {
         didSet {
@@ -240,6 +250,8 @@ extension Show.Programme {
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
     init(automaticUpdates:Bool = false, preferences:UserDefaults = .standard) {
         self.preferences = preferences
+        let speed = preferences.float(forKey:"playbackSpeed")
+        if Self.playbackSpeeds.contains(speed) { playbackSpeed = speed }
         if let saved = preferences.object(forKey:"relayVolume") as? Double {
             volume = min(1,max(0,saved))
             player.volume = Float(volume)
@@ -347,6 +359,7 @@ extension Show.Programme {
         pending = date
         wantsPlay = true
         player.pause()
+        player.defaultRate = live ? 1 : playbackSpeed
         player.replaceCurrentItem(with:AVPlayerItem(url:url))
         resumeAt = resumeKey.flatMap { preferences.dictionary(forKey:"playbackProgress")?[$0] as? Double }
         lastCheckpoint = Date()

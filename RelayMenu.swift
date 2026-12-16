@@ -12,6 +12,24 @@ struct MuteButton: View {
     }
 }
 
+struct PlaybackSpeedMenu: View {
+    @ObservedObject var r: Radio
+    private func label(_ speed:Float) -> String { speed.formatted() + "×" }
+    var body: some View {
+        Menu {
+            ForEach(Radio.playbackSpeeds,id:\.self) { value in
+                Button { r.setPlaybackSpeed(value) } label: {
+                    if value == r.playbackSpeed { Label(label(value),systemImage:"checkmark") }
+                    else { Text(label(value)) }
+                }
+            }
+        } label: {
+            Text(label(r.playbackSpeed)).fontWeight(.semibold).monospacedDigit().foregroundStyle(orange)
+        }.menuStyle(.borderlessButton).fixedSize().help("Playback speed")
+            .accessibilityLabel("Playback speed").accessibilityValue(label(r.playbackSpeed))
+    }
+}
+
 struct RelayMenu: View {
     @ObservedObject var r: Radio
     @ObservedObject var catalogue: Catalogue
@@ -196,6 +214,8 @@ struct RelayMenu: View {
                     }
                     Button("Go Live") { r.returnToLive() }.foregroundStyle(orange).disabled(r.length == 0)
                 } else {
+                    PlaybackSpeedMenu(r:r)
+                    Spacer()
                     Text(r.length > 0 ? elapsed(r.length) : "–:––")
                 }
             }.font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)

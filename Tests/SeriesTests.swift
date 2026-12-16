@@ -185,6 +185,33 @@ actor ScheduleProbe {
         radio.tick()
         precondition(radio.player.currentItem == nil && radio.local == nil && radio.drag == nil)
         precondition(!radio.wantsPlay && radio.message != nil)
+        let speed = Radio(preferences:prefs)
+        speed.player.isMuted = true
+        speed.setPlaybackSpeed(1.5)
+        precondition(speed.player.defaultRate == 1 && Radio(preferences:prefs).playbackSpeed == 1.5)
+        speed.play(file:audioURL)
+        for _ in 0..<100 where speed.player.timeControlStatus != .playing {
+            try await Task.sleep(for:.milliseconds(50))
+            speed.tick()
+        }
+        precondition(speed.player.rate == 1.5)
+        speed.setPlaybackSpeed(2)
+        let start = speed.position
+        try await Task.sleep(for:.milliseconds(600))
+        precondition(speed.player.rate == 2 && speed.position - start > 0.9)
+        speed.toggle()
+        speed.setPlaybackSpeed(0.75)
+        speed.setPlaybackSpeed(0)
+        precondition(speed.player.rate == 0 && speed.playbackSpeed == 0.75)
+        speed.toggle()
+        precondition(speed.player.rate == 0.75)
+        speed.play(remote:(item,audioURL))
+        for _ in 0..<100 where speed.player.timeControlStatus != .playing {
+            try await Task.sleep(for:.milliseconds(50))
+            speed.tick()
+        }
+        precondition(speed.player.rate == 0.75 && speed.position > 3)
+        speed.toggle()
         let cached = airing("cached","a",days[0].timeIntervalSince(now) + 3600)
         let fresh = airing("fresh","b",days[2].timeIntervalSince(now) + 3600)
         let probe = ScheduleProbe()

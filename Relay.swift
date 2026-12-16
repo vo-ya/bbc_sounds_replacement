@@ -257,6 +257,8 @@ struct Home: View {
             }
             if let station = r.playing {
                 Button("● LIVE") { r.returnToLive() }.foregroundStyle(orange).help("Return to live " + station.name)
+            } else if !r.live {
+                PlaybackSpeedMenu(r:r)
             }
             MuteButton(r:r)
             Slider(value:$r.volume).frame(width:84).accessibilityLabel("Volume")
