@@ -194,6 +194,21 @@ enum BBC {
     @Published var section = Section.stations
     @Published private(set) var savedEpisodes: [Listing]
 
+    enum Move { case top, up, down, bottom }
+    func moveSaved(_ id:String, _ direction:Move) {
+        guard let index = savedEpisodes.firstIndex(where:{ $0.id == id }) else { return }
+        let destination = switch direction {
+        case .top: 0
+        case .up: max(index - 1,0)
+        case .down: min(index + 1,savedEpisodes.count - 1)
+        case .bottom: savedEpisodes.count - 1
+        }
+        guard destination != index else { return }
+        let item = savedEpisodes.remove(at:index)
+        savedEpisodes.insert(item,at:destination)
+        saveBookmarks()
+    }
+
     func toggleSaved(_ item:Listing, series:String? = nil) {
         if let index = savedEpisodes.firstIndex(where:{ $0.id == item.id }) {
             savedEpisodes.remove(at:index)
@@ -202,6 +217,9 @@ enum BBC {
             if let series { copy.container = .init(id:series) }
             savedEpisodes.insert(copy,at:0)
         }
+        saveBookmarks()
+    }
+    private func saveBookmarks() {
         defaults.set(try? JSONEncoder().encode(savedEpisodes),forKey:"savedEpisodes")
     }
     @Published private(set) var followed: [Followed]

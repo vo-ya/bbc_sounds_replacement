@@ -68,7 +68,23 @@ extension Home {
                     ScrollView {
                         LazyVStack(spacing:14) {
                             ForEach(catalogue.savedEpisodes) { item in
-                                episodeRow(item)
+                                HStack {
+                                    episodeRow(item)
+                                    if catalogue.savedEpisodes.count > 1 {
+                                        Menu {
+                                            if catalogue.savedEpisodes.first?.id != item.id {
+                                                Button("Move to Top") { catalogue.moveSaved(item.id,.top) }
+                                                Button("Move Up") { catalogue.moveSaved(item.id,.up) }
+                                            }
+                                            if catalogue.savedEpisodes.last?.id != item.id {
+                                                Button("Move Down") { catalogue.moveSaved(item.id,.down) }
+                                                Button("Move to Bottom") { catalogue.moveSaved(item.id,.bottom) }
+                                            }
+                                        } label: { Image(systemName:"arrow.up.arrow.down") }
+                                            .menuStyle(.borderlessButton).fixedSize()
+                                            .help("Reorder saved episodes").accessibilityLabel("Move " + item.title)
+                                    }
+                                }
                                 Divider()
                             }
                         }

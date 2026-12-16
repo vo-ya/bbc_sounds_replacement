@@ -58,6 +58,17 @@ actor SampleLoader {
         precondition(imperfect.rowCount == 4 && imperfect.data.map(\.id) == ["one","two","four"])
         precondition(imperfect.data.map(\.title) == ["News","Drama","Music"])
         precondition(imperfect.data[1].image == nil && imperfect.data[2].image?.path == "/320x180/cover.jpg")
+        let ordered = Catalogue(defaults:defaults)
+        for episode in imperfect.data { ordered.toggleSaved(episode) }
+        ordered.moveSaved("four",.up)
+        ordered.moveSaved("one",.down)
+        ordered.moveSaved("one",.up)
+        ordered.moveSaved("four",.down)
+        precondition(ordered.savedEpisodes.map(\.id) == ["one","four","two"])
+        ordered.moveSaved("two",.top)
+        ordered.moveSaved("one",.bottom)
+        precondition(Catalogue(defaults:defaults).savedEpisodes.map(\.id) == ["two","four","one"])
+        for episode in imperfect.data { ordered.toggleSaved(episode) }
         let source = SampleLoader()
         let request = URLRequest(url:URL(string:"https://example.org/fixture")!)
         for (code,expected) in [(0,2),(503,2),(403,1),(429,1),(504,1)] {
