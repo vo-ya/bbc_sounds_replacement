@@ -187,8 +187,21 @@ extension Show.Programme {
         streamRequest = nil
         requestedEpisode = nil
     }
+    @Published private(set) var upNext: ArraySlice<Listing> = []
+    typealias Resolver = @MainActor (Listing) async throws -> URL
+    private var playlistResolver: Resolver = BBC.stream
+    func stopAfterCurrent() {
+        upNext = []
+        playlistResolver = BBC.stream
+    }
+    func playAll(_ items:[Listing],resolve:@escaping Resolver = BBC.stream) {
+        guard let first = items.first else { return }
+        listen(first,then:items.dropFirst(),resolve:resolve)
+    }
     func listen(_ item:Listing, container:String? = nil, fromBeginning:Bool = false,
-                resolve:@escaping @MainActor (Listing) async throws -> URL = BBC.stream) {
+                then remaining:ArraySlice<Listing> = [],
+                resolve:@escaping Resolver = BBC.stream) {
+        stopAfterCurrent()
         let cancelOnly = resolving == item.id
         cancelStreamRequest()
         if cancelOnly { return }
@@ -200,6 +213,10 @@ extension Show.Programme {
                 try Task.checkCancellation()
                 play(remote:(item,url),fromBeginning:fromBeginning)
                 episodeContainer = container ?? item.container?.id
+                if !remaining.isEmpty {
+                    upNext = remaining
+                    playlistResolver = resolve
+                }
             } catch {
                 if !Task.isCancelled {
                     requestedEpisode = nil
@@ -479,6 +496,7 @@ extension Show.Programme {
         guard let url = remote?.1 ?? file ?? station?.url else { return }
         checkpoint()
         cancelStreamRequest()
+        stopAfterCurrent()
         episodeContainer = remote?.0.container?.id
         episode = remote?.0
         drag = nil
@@ -523,6 +541,7 @@ extension Show.Programme {
     }
 
     private func playbackFailed(_ reason:String) {
+        stopAfterCurrent()
         message = reason
         player.replaceCurrentItem(with:nil)
         playing = nil
@@ -566,8 +585,13 @@ extension Show.Programme {
                     seek(target)
                 }
             } else if !live && player.rate == 0 && length > 0 && position >= length-0.3 {
-                if wantsPlay { checkpoint() }
-                wantsPlay = false
+                if wantsPlay {
+                    checkpoint()
+                    wantsPlay = false
+                    if let next = upNext.first {
+                        listen(next,then:upNext.dropFirst(),resolve:playlistResolver)
+                    }
+                }
             } else if wantsPlay && !live && instant.timeIntervalSince(lastCheckpoint) >= 15 {
                 checkpoint()
             }

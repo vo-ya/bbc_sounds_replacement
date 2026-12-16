@@ -216,6 +216,28 @@ actor ScheduleProbe {
         let quitPosition = Radio(preferences:prefs).resumePosition(.episode(item.id))
         precondition((4.8...6).contains(quitPosition ?? 0))
         episodeRadio.toggle()
+        let playlistRadio = Radio(preferences:prefs)
+        playlistRadio.player.isMuted = true
+        let list = try ["alpha","beta","gamma"].map { id in
+            try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"\#(id)","titles":{"primary":"Show"}}"#.utf8))
+        }
+        var played = [String]()
+        playlistRadio.playAll(list) { played.append($0.id); return audioURL }
+        await playlistRadio.streamRequest?.value
+        for _ in 0..<100 where playlistRadio.length == 0 { try await Task.sleep(for:.milliseconds(30)) }
+        playlistRadio.toggle()
+        playlistRadio.tick()
+        precondition(played == ["alpha"] && playlistRadio.upNext.count == 2)
+        playlistRadio.seek(9.4)
+        playlistRadio.toggle()
+        for _ in 0..<100 where played.count == 1 {
+            try await Task.sleep(for:.milliseconds(30))
+            playlistRadio.tick()
+        }
+        precondition(played == ["alpha","beta"] && playlistRadio.upNext.first?.id == "gamma")
+        playlistRadio.play(file:audioURL)
+        precondition(playlistRadio.upNext.isEmpty)
+        playlistRadio.player.pause()
         let scrubbing = Radio(preferences:prefs)
         var delayed: CheckedContinuation<URL,Never>?
         scrubbing.listen(item) { _ in await withCheckedContinuation { delayed = $0 } }

@@ -54,7 +54,17 @@ extension Home {
                     ContentUnavailableView("No saved episodes",systemImage:"bookmark",
                         description:Text("Click the bookmark beside an episode to save it for later."))
                 } else {
-                    Text("Saved episodes").font(.title2.bold())
+                    HStack {
+                        Text("Saved episodes").font(.title2.bold())
+                        Spacer()
+                        if !r.upNext.isEmpty {
+                            Button("Stop after this episode") { r.stopAfterCurrent() }.foregroundStyle(orange)
+                        } else if catalogue.savedEpisodes.count > 1 {
+                            Button { r.playAll(catalogue.savedEpisodes) } label: {
+                                Label("Play all",systemImage:"play.fill").foregroundStyle(orange)
+                            }.disabled(r.resolving != nil)
+                        }
+                    }
                     ScrollView {
                         LazyVStack(spacing:14) {
                             ForEach(catalogue.savedEpisodes) { item in

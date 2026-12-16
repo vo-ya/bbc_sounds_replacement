@@ -94,6 +94,8 @@ Choose **Show Relay** to reopen the main window or **Quit Relay** to exit the ap
 
 Click the bookmark beside an episode to add it to **On demand → Saved**. Click it again to remove it. Relay stores the listing on this Mac and streams the audio when you play it. BBC availability limits still apply.
 
+Choose **Play all** to listen to the saved list in order. **Stop after this episode** leaves the current episode playing. Switching to another source stops the sequence.
+
 Relay remembers your place in episodes and local recordings on this Mac. It saves progress on pause, when switching items and during playback. Items within two seconds of the end restart from the beginning.
 
 Click an episode or recording to resume it. For items with a saved position, open **Resume at** beside the title and choose **Play from Beginning** to start over.
