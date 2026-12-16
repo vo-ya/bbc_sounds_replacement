@@ -256,24 +256,36 @@ struct Show: Codable, Identifiable {
         files = ((try? FileManager.default.contentsOfDirectory(at:Self.folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles)) ?? [])
             .filter { $0.pathExtension == "m4a" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
-    func load(fetch:(Station,Date) async throws -> [Show] = Show.schedule) async {
+    private var guideRequest = UUID()
+    func load(fetch:@escaping @Sendable (Station,Date) async throws -> [Show] = {
+        try await Show.schedule($0,day:$1)
+    }) async {
+        let request = UUID()
+        guideRequest = request
         let requested = station
         loading = true
+        defer { if guideRequest == request { loading = false } }
         let days = Show.scheduleDays(around:Date())
         var calendar = Calendar(identifier:.gregorian)
         calendar.timeZone = TimeZone(identifier:"Europe/London")!
         var cached = Dictionary(grouping:shows.filter { $0.service_id == requested.id }) {
             calendar.startOfDay(for:$0.start)
         }
-        for day in days {
-            let list = try? await fetch(requested,day)
-            guard requested == station, !Task.isCancelled else { return }
-            if let list { cached[day] = list }
-            let rows = days.flatMap { cached[$0] ?? [] }
-            shows = Dictionary(rows.map { ($0.id,$0) },uniquingKeysWith:{ first,_ in first })
-                .values.sorted { $0.start < $1.start }
+        await withTaskGroup(of:(Date,[Show]?).self) { group in
+            for day in days {
+                group.addTask { (day,try? await fetch(requested,day)) }
+            }
+            for await (day,list) in group {
+                guard guideRequest == request, requested == station, !Task.isCancelled else {
+                    group.cancelAll()
+                    break
+                }
+                if let list { cached[day] = list }
+                let rows = days.flatMap { cached[$0] ?? [] }
+                shows = Dictionary(rows.map { ($0.id,$0) },uniquingKeysWith:{ first,_ in first })
+                    .values.sorted { $0.start < $1.start }
+            }
         }
-        loading = false
     }
     private var resumeAt: Double?
     private var lastCheckpoint = Date.distantPast

@@ -1,6 +1,17 @@
 import Foundation
 import AVFoundation
 
+actor ScheduleProbe {
+    var active = 0, peak = 0
+    func load(_ day:Date, listings:[Date:Show]) async throws -> [Show] {
+        active += 1
+        peak = max(peak,active)
+        defer { active -= 1 }
+        try await Task.sleep(for:.milliseconds(150))
+        return listings[day].map { [$0] } ?? []
+    }
+}
+
 @main struct SeriesTests {
     @MainActor static func main() async throws {
         let playlist = ["#EXTINF:4,", "#EXTINF:8,", "#EXTINF:6,"]
@@ -142,6 +153,32 @@ import AVFoundation
         precondition(!radio.wantsPlay && radio.message != nil)
         let cached = airing("cached","a",days[0].timeIntervalSince(now) + 3600)
         let fresh = airing("fresh","b",days[2].timeIntervalSince(now) + 3600)
+        let probe = ScheduleProbe()
+        let began = ContinuousClock.now
+        await radio.load { _,day in try await probe.load(day,listings:[days[0]:cached,days[2]:fresh]) }
+        let peak = await probe.peak
+        print("Guide fetch:",began.duration(to:.now),"peak requests:",peak)
+        precondition(peak == 3 && radio.shows.map(\.pid) == ["cached","fresh"] && !radio.loading)
+        let gate = AsyncStream<Void>.makeStream()
+        radio.shows = []
+        let earlier = Task {
+            await radio.load { _,day in
+                if day == days[0] {
+                    for await _ in gate.stream { }
+                    return [cached]
+                }
+                return day == days[2] ? [fresh] : []
+            }
+        }
+        for _ in 0..<100 where radio.shows.isEmpty { try await Task.sleep(for:.milliseconds(10)) }
+        precondition(radio.shows.map(\.pid) == ["fresh"] && radio.loading)
+        radio.station = Station.all[1]
+        await radio.load { _,_ in [] }
+        radio.station = Station.all[0]
+        await radio.load { _,_ in [] }
+        gate.continuation.finish()
+        await earlier.value
+        precondition(radio.shows.isEmpty && !radio.loading)
         radio.shows = [cached,rows[4]]
         await radio.load { _,day in
             if day == days[0] { throw URLError(.timedOut) }
