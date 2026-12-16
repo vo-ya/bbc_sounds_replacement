@@ -302,6 +302,8 @@ enum BBC {
     @Published var total = 0
     private(set) var nextOffset = 0
     @Published private(set) var canLoadMore = false
+    private var lastPageIDs = [String]()
+    @Published private(set) var repeatedPage = false
 
     func apply(_ page:BBC.Page, more:Bool) {
         if !more { episodes = []; nextOffset = 0 }
@@ -309,8 +311,11 @@ enum BBC {
         let additions = page.data.filter { ids.insert($0.id).inserted }
         nextOffset += page.rowCount
         episodes += additions
-        total = page.total
-        canLoadMore = !page.data.isEmpty && nextOffset < page.total
+        total = max(page.total,nextOffset)
+        let pageIDs = page.data.map(\.id)
+        repeatedPage = more && !pageIDs.isEmpty && pageIDs == lastPageIDs && nextOffset < total
+        lastPageIDs = pageIDs
+        canLoadMore = !pageIDs.isEmpty && nextOffset < total && !repeatedPage
     }
     @Published var busy = false
     @Published var error: String?
@@ -449,6 +454,7 @@ enum BBC {
         total = episodes.count
         nextOffset = 0
         canLoadMore = false
+        repeatedPage = false
         error = nil
         busy = false
     }
@@ -465,6 +471,7 @@ enum BBC {
         total = 0
         nextOffset = 0
         canLoadMore = false
+        repeatedPage = false
         if let key = show?.0, key.hasPrefix("network:"), let page = feeds[String(key.dropFirst(8))] {
             request?.cancel()
             error = nil

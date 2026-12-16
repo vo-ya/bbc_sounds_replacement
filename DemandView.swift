@@ -148,7 +148,7 @@ extension Home {
                     if !catalogue.episodes.isEmpty {
                         if catalogue.selection != nil {
                             HStack {
-                                Text("\(catalogue.episodes.count) of \(catalogue.total) loaded · Availability varies by region").foregroundStyle(.secondary)
+                                Text("\(catalogue.episodes.count) loaded · \(catalogue.total) listed · Availability varies by region").foregroundStyle(.secondary)
                                 Spacer()
                                 TextField("Filter loaded episodes",text:$catalogue.episodeFilter)
                                     .textFieldStyle(.roundedBorder).frame(width:200)
@@ -173,6 +173,8 @@ extension Home {
                         Button("Retry") { catalogue.load(more:catalogue.retryMore) }.foregroundStyle(orange)
                     } else if catalogue.episodes.isEmpty {
                         Text("No episodes found. Try a different show or search term.").foregroundStyle(.secondary)
+                    } else if catalogue.repeatedPage {
+                        Text("The BBC returned the same page again. Refresh to check for updates.").foregroundStyle(.secondary)
                     } else if catalogue.canLoadMore {
                         Button("Load more episodes") { catalogue.load(more:true) }.foregroundStyle(orange).padding(.vertical)
                     }
