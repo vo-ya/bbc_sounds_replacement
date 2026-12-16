@@ -526,6 +526,10 @@ extension Show.Programme {
         else { player.seek(to:target,toleranceBefore:.zero,toleranceAfter:.zero) }
         if wantsPlay && player.timeControlStatus == .paused { player.play() }
     }
+    func selectRecording(_ file:URL) {
+        if local == file && player.currentItem != nil { toggle() }
+        else { play(file:file) }
+    }
     func playOrPause() {
         if waitingForEpisode { cancelStreamRequest(); return }
         if player.currentItem == nil { play(station) } else { toggle() }

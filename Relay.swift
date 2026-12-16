@@ -272,14 +272,19 @@ struct Home: View {
                     ForEach(r.matchingFiles,id:\.self) { file in
                         let name = file.deletingPathExtension().lastPathComponent
                         HStack {
-                            Button { r.play(file:file) } label:{
+                            let current = r.local == file && r.player.currentItem != nil
+                            let pause = current && r.wantsPlay
+                            Button { r.selectRecording(file) } label:{
                                 Label {
                                     VStack(alignment:.leading,spacing:4) {
                                         Text(name).font(.headline)
                                         if let detail = r.fileDetails[file] { Text(detail).foregroundStyle(.secondary) }
                                     }
-                                } icon: { Image(systemName:"play.circle.fill") }
-                            }
+                                } icon: {
+                                    Image(systemName:pause ? "pause.circle.fill" : "play.circle.fill")
+                                        .font(.title2).foregroundStyle(current ? orange : .white)
+                                }
+                            }.accessibilityLabel((pause ? "Pause " : "Play ") + name)
                             Spacer()
                             if let position = r.resumePosition(.file(file)) {
                                 ResumeMenu(position:position,resume:{ r.play(file:file) },

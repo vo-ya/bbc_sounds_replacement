@@ -182,6 +182,11 @@ actor ScheduleProbe {
             try await Task.sleep(for:.milliseconds(50))
         }
         precondition(radio.player.rate > 0)
+        let playingFile = radio.player.currentItem
+        radio.selectRecording(audioURL)
+        precondition(!radio.wantsPlay && radio.player.currentItem === playingFile)
+        radio.selectRecording(audioURL)
+        precondition(radio.wantsPlay && radio.player.currentItem === playingFile)
         radio.setSleepTimer(minutes:15)
         radio.setSleepTimer(minutes:nil)
         radio.tick(at:now.addingTimeInterval(1000))
