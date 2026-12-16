@@ -166,8 +166,18 @@ struct RelayMenu: View {
                     .accessibilityLabel(pinned ? "Unpin mini player" : "Pin mini player")
                 }
                 Spacer()
-                stationMenu
-                Text(title).font(.system(size:21,weight:.bold)).lineLimit(2).help(title)
+                if let message = r.message {
+                    HStack(alignment:.top) {
+                        Text(message).font(.callout).lineLimit(5).help(message)
+                        Spacer(minLength:4)
+                        Button { r.message = nil } label: {
+                            Image(systemName:"xmark.circle.fill").font(.title3)
+                        }.accessibilityLabel("Dismiss message")
+                    }.padding(10).background(.black.opacity(0.88),in:RoundedRectangle(cornerRadius:8))
+                } else {
+                    stationMenu
+                    Text(title).font(.system(size:21,weight:.bold)).lineLimit(2).help(title)
+                }
             }.foregroundStyle(.white).padding(14)
         }.frame(width:312,height:176).clipShape(RoundedRectangle(cornerRadius:12))
     }

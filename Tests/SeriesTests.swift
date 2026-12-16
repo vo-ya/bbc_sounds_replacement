@@ -429,7 +429,7 @@ actor ScheduleProbe {
             precondition(choice.resumePosition(.file(audioURL)) == 5 && choice.resumePosition(.episode(item.id)) == 6)
             choice.listen(item,fromBeginning:restart) { _ in throw URLError(.timedOut) }
             await choice.streamRequest?.value
-            precondition(choice.message != nil && choice.resumePosition(.episode(item.id)) == 6)
+            precondition(choice.message?.contains("Try again") == true && choice.resumePosition(.episode(item.id)) == 6)
             func checkStart(_ expected:Double) async throws {
                 for _ in 0..<100 where choice.player.timeControlStatus != .playing {
                     try await Task.sleep(for:.milliseconds(50))

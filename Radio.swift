@@ -241,7 +241,12 @@ extension Show.Programme {
             } catch {
                 if !Task.isCancelled {
                     requestedEpisode = nil
-                    message = item.title + " — " + error.localizedDescription
+                    let reason = switch (error as? URLError)?.code {
+                    case .notConnectedToInternet, .networkConnectionLost: "Check your internet connection and try again."
+                    case .timedOut: "The BBC took too long to respond. Try again."
+                    default: error.localizedDescription
+                    }
+                    message = reason + "\n" + item.title
                 }
             }
         }
