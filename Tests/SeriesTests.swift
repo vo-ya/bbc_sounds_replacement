@@ -141,10 +141,11 @@ actor ScheduleProbe {
                 try await Task.sleep(for:.milliseconds(50))
             }
             if paused { scrubbing.toggle() }
-            scrubbing.seek(3.5)
+            scrubbing.seek(3.375)
             scrubbing.tick()
             try await Task.sleep(for:.milliseconds(250))
-            precondition(scrubbing.position >= 3.4 && scrubbing.position < 4.5)
+            precondition(scrubbing.position >= 3.37 && scrubbing.position < 4.5)
+            if paused { precondition(abs(scrubbing.position - 3.375) < 0.01) }
             precondition((scrubbing.player.rate > 0) == !paused, "Respect play intent when overriding resume")
         }
         // Use a real seekable item with the live player's fallback broadcast clock.
