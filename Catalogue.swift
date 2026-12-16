@@ -144,14 +144,15 @@ enum BBC {
     static func fetch<T:Decodable>(_ url:URL, reload:Bool = false) async throws -> T {
         let request = URLRequest(url:url,cachePolicy:reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy)
         let (body,response) = try await data(for:request)
-        if (response as? HTTPURLResponse)?.statusCode == 403,
-           let reason = try? JSONDecoder().decode([String:String].self,from:body), reason["result"] == "geolocation" {
+        try validate(status:(response as? HTTPURLResponse)?.statusCode,body:body)
+        return try JSONDecoder().decode(T.self,from:body)
+    }
+    static func validate(status:Int?, body:Data) throws {
+        struct Reason: Decodable { let result: String }
+        if status == 403, let reason = try? JSONDecoder().decode(Reason.self,from:body), reason.result == "geolocation" {
             throw NSError(domain:"Relay",code:3,userInfo:[NSLocalizedDescriptionKey:"The BBC restricts this episode in your region."])
         }
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw URLError(.badServerResponse)
-        }
-        return try JSONDecoder().decode(T.self,from:body)
+        guard status == 200 else { throw URLError(.badServerResponse) }
     }
     static func search(_ query:String) async throws -> Results {
         var url = URLComponents(string:"https://rms.api.bbc.co.uk/v2/experience/inline/search")!

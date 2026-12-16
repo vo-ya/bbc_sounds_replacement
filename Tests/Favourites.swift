@@ -73,6 +73,15 @@ actor SampleLoader {
         ordered.moveSaved("one",.bottom)
         precondition(Catalogue(defaults:defaults).savedEpisodes.map(\.id) == ["two","four","one"])
         for episode in imperfect.data { ordered.toggleSaved(episode) }
+        let blocked = Data(#"{"result":"geolocation","status":403,"detail":{"type":"region"}}"#.utf8)
+        for (status,data,restricted) in [(403,blocked,true),(500,blocked,false),(403,Data(),false)] {
+            do {
+                try BBC.validate(status:status,body:data)
+                preconditionFailure()
+            } catch {
+                precondition(error.localizedDescription.contains("region") == restricted)
+            }
+        }
         let source = SampleLoader()
         let request = URLRequest(url:URL(string:"https://example.org/fixture")!)
         for (code,expected) in [(0,2),(503,2),(403,1),(429,1),(504,1)] {
