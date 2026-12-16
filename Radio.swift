@@ -142,7 +142,12 @@ extension Show.Programme {
 }
 
 @MainActor final class Radio: ObservableObject {
+#if RELAY_TESTS
+    // Tests/test.sh builds each test executable inside its temporary directory.
+    nonisolated static let folder = Bundle.main.bundleURL.resolvingSymlinksInPath().appendingPathComponent("Recordings",isDirectory:true)
+#else
     nonisolated static let folder = FileManager.default.urls(for:.musicDirectory,in:.userDomainMask)[0].appendingPathComponent("Relay")
+#endif
     @Published var upcoming = false
     @Published var query = ""
     @Published var drag: Double?

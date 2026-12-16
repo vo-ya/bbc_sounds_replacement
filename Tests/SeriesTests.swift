@@ -74,6 +74,13 @@ actor ScheduleProbe {
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
         let radio = Radio(preferences:prefs)
+#if RELAY_TESTS
+        precondition(first.file.deletingLastPathComponent().standardizedFileURL == Radio.folder.standardizedFileURL)
+        try Data().write(to:first.file)
+        radio.refresh()
+        precondition(radio.files.contains { $0.standardizedFileURL == first.file.standardizedFileURL })
+        try FileManager.default.removeItem(at:first.file)
+#endif
         radio.shows = [rows[0]]
         radio.playing = Station.all[0]
         radio.query = "old filter"

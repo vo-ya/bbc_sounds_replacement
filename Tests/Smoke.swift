@@ -2,6 +2,8 @@ import AVFoundation
 import Foundation
 @main struct Smoke {
     @MainActor static func main() async throws {
+        precondition(Radio.folder.deletingLastPathComponent().standardizedFileURL == Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL)
+        print("Test recording library",Radio.folder.path)
         let suite = "RelaySmoke." + UUID().uuidString
         defer { UserDefaults.standard.removePersistentDomain(forName:suite) }
         let r = Radio(preferences:UserDefaults(suiteName:suite)!)
@@ -40,8 +42,8 @@ import Foundation
             if r.queue.isEmpty { break }
             try await Task.sleep(for:.seconds(1))
         }
-        print("Scheduled",r.message ?? "OK",r.files.contains(job.file))
-        precondition(r.files.contains(job.file))
+        print("Scheduled",r.message ?? "OK",r.files.contains { $0.standardizedFileURL == job.file.standardizedFileURL })
+        precondition(r.files.contains { $0.standardizedFileURL == job.file.standardizedFileURL })
         precondition(r.subscriptions.first?.copies.first?.url == job.file)
         r.subscriptions = []
     }
