@@ -363,6 +363,25 @@ actor ScheduleProbe {
         await lookup?.value
         precondition(replay.playing == Station.all[0] && replay.episode == nil && replay.resolving == nil && replay.wantsPlay)
         replay.player.pause()
+        let bedtime = airing("bedtime","evening",-610)
+        replay.shows = [bedtime]
+        replay.pending = bedtime.start
+        replay.sleepAfterProgramme()
+        precondition(replay.sleepProgrammeEnd == bedtime.end)
+        replay.pending = nil
+        replay.tick(at:now)
+        precondition(replay.wantsPlay && replay.sleepProgrammeEnd == bedtime.end)
+        replay.wantsPlay = false
+        replay.tick(at:now.addingTimeInterval(120))
+        precondition(replay.sleepProgrammeEnd == bedtime.end)
+        replay.wantsPlay = true
+        replay.tick(at:now.addingTimeInterval(120))
+        precondition(replay.sleepProgrammeEnd == nil && !replay.wantsPlay)
+        replay.pending = bedtime.start
+        replay.sleepAfterProgramme()
+        replay.play(file:audioURL)
+        precondition(replay.sleepProgrammeEnd == nil)
+        replay.player.pause()
         let connecting = Radio(preferences:prefs)
         connecting.player.isMuted = true
         connecting.playing = Station.all[0]

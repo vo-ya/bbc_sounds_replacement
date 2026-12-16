@@ -588,6 +588,7 @@ extension Show.Programme {
         checkpoint()
         cancelStreamRequest()
         stopAfterCurrent()
+        sleepProgrammeEnd = nil
         episodeContainer = remote?.0.container?.id
         episode = remote?.0
         drag = nil
@@ -631,13 +632,21 @@ extension Show.Programme {
         wantsPlay.toggle()
     }
     @Published private(set) var sleepDeadline: Date?
+    @Published private(set) var sleepProgrammeEnd: Date?
+    func sleepAfterProgramme() {
+        guard let show = programme(at:listeningDate) else { return }
+        sleepDeadline = nil
+        sleepProgrammeEnd = show.end
+    }
     func setSleepTimer(minutes:Int?) {
+        sleepProgrammeEnd = nil
         sleepDeadline = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
     }
 
     private func playbackFailed(_ reason:String) {
         stopAfterCurrent()
         message = reason
+        sleepProgrammeEnd = nil
         player.replaceCurrentItem(with:nil)
         playing = nil
         playbackShows = []
@@ -652,8 +661,9 @@ extension Show.Programme {
 
     func tick(at instant:Date = Date()) {
         now = instant
-        if let deadline = sleepDeadline, instant >= deadline {
-            sleepDeadline = nil
+        let finished = sleepProgrammeEnd.map { wantsPlay && pending == nil && length > 0 && clock >= $0 } ?? false
+        if finished || sleepDeadline.map({ instant >= $0 }) == true {
+            setSleepTimer(minutes:nil)
             cancelStreamRequest()
             player.pause()
             checkpoint()
