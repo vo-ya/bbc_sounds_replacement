@@ -348,6 +348,29 @@ extension Show.Programme {
             }
             return item
         }
+        if automaticUpdates { watchRecordings() }
+    }
+
+    private var recordingObserver: AnyCancellable?
+    private(set) var recordingScan: Task<Void,Never>?
+    func watchRecordings(fetch:@escaping @Sendable (Station,Date) async throws -> [Show] = {
+        try await Show.schedule($0,day:$1)
+    }) {
+        recordingObserver = $jobs.combineLatest($subscriptions)
+            .map { jobs,series in Set(jobs.map(\.service_id)).union(series.map(\.service)) }
+            .removeDuplicates()
+            .sink { [weak self] services in
+                self?.recordingScan?.cancel()
+                self?.recordingScan = nil
+                self?.recordingScheduleFailures.formIntersection(services)
+                guard !services.isEmpty else { return }
+                self?.recordingScan = Task { [weak self] in
+                    while self != nil && !Task.isCancelled {
+                        await self?.scan(fetch:fetch)
+                        try? await Task.sleep(for:.seconds(600))
+                    }
+                }
+            }
     }
 
     private func restored<T:Decodable>(_ type:T.Type,key:String) -> [T] {

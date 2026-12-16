@@ -73,6 +73,18 @@ actor ScheduleProbe {
         let suite = "RelayTests." + UUID().uuidString
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
+        let background = Radio(preferences:prefs)
+        let watcher = ScheduleProbe()
+        background.watchRecordings { _,day in
+            try await watcher.load(day,listings:[Show.scheduleDays(around:now)[0]:first])
+        }
+        background.subscribe(first,limit:0)
+        for _ in 0..<100 where background.queue.isEmpty { try await Task.sleep(for:.milliseconds(20)) }
+        precondition(background.queue.map(\.id) == [first.id])
+        background.subscriptions = []
+        precondition(background.recordingScan == nil)
+        let requests = await watcher.calls
+        precondition(requests == 3)
         let radio = Radio(preferences:prefs)
 #if RELAY_TESTS
         precondition(first.file.deletingLastPathComponent().standardizedFileURL == Radio.folder.standardizedFileURL)

@@ -77,12 +77,6 @@ struct Home: View {
             player
         }.background(ink).tint(orange).buttonStyle(.plain)
         .onAppear { r.openMainWindow(catalogue) }
-        .task(id:r.recordingServices) {
-            while !Task.isCancelled {
-                await r.scan()
-                try? await Task.sleep(for:.seconds(600))
-            }
-        }
         .task(id:r.station) {
             while !Task.isCancelled {
                 await r.load()
