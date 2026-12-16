@@ -11,6 +11,14 @@ static void Check(bool ok, string what)
     if (!ok) throw new Exception(what);
 }
 
+static byte[] TransportStream(byte marker)
+{
+    var bytes = new byte[188 * 2];
+    bytes[0] = bytes[188] = 0x47;
+    bytes[1] = marker;
+    return bytes;
+}
+
 var stations = Station.Load();
 Check(stations.Select(s => s.Id).Distinct().Count() == 13, "Station list");
 var sample = Radio.Parse(stations[0].Playlist, """
@@ -44,9 +52,30 @@ int requests = 0;
 var retry = new Broadcast(stations[0], sample, 0, (url, _) =>
 {
     if (++requests == 1) throw new System.Net.Http.HttpRequestException();
-    return Task.FromResult(new byte[] { (byte)(url == sample[0].Url ? 1 : 2) });
+    return Task.FromResult(TransportStream((byte)(url == sample[0].Url ? 1 : 2)));
 });
-Check((await retry.Next(default))[0] == 1 && (await retry.Next(default))[0] == 2 && requests == 3, "Retry without skipping");
+Check((await retry.Next(default))[1] == 1 && (await retry.Next(default))[1] == 2 && requests == 3, "Retry without skipping");
+int payloads = 0;
+var damaged = new Broadcast(stations[0], sample, 0, (url, _) =>
+{
+    Check(url == sample[0].Url, "Keep the same segment on invalid audio");
+    return Task.FromResult(++payloads switch
+    {
+        1 => "<html>Service unavailable</html>"u8.ToArray(),
+        2 => TransportStream(1)[..^1],
+        _ => TransportStream(2)
+    });
+});
+Check((await damaged.Next(default)).SequenceEqual(TransportStream(2)) && payloads == 3, "Retry invalid segment bodies");
+int invalid = 0;
+var broken = new Broadcast(stations[0], sample, 0, (_, _) =>
+{
+    invalid++;
+    return Task.FromResult(new byte[188 * 2]);
+});
+try { await broken.Next(default); throw new Exception("Accepted invalid data"); }
+catch (System.Net.Http.HttpRequestException) { }
+Check(invalid == 3, "Bounded retries on persistent corruption");
 requests = 0;
 var denied = new Broadcast(stations[0], sample, 0, (_, _) =>
 {
@@ -59,13 +88,13 @@ Check(requests == 1, "No retry for denied or cancelled streams");
 int refreshes = 0;
 var nextSegment = new Segment(boundary.AddSeconds(6.4), new Uri(stations[0].Playlist, "c.ts"));
 var rolling = new Broadcast(stations[0], sample, 1,
-    (url, _) => Task.FromResult(new byte[] { (byte)(url == nextSegment.Url ? 3 : 2) }),
+    (url, _) => Task.FromResult(TransportStream((byte)(url == nextSegment.Url ? 3 : 2))),
     (_, _) =>
     {
         if (++refreshes == 1) throw new System.Net.Http.HttpRequestException("Temporary outage");
         return Task.FromResult(new[] { sample[1], nextSegment }.ToList());
     });
-Check((await rolling.Next(default))[0] == 2 && (await rolling.Next(default))[0] == 3 && refreshes == 2,
+Check((await rolling.Next(default))[1] == 2 && (await rolling.Next(default))[1] == 3 && refreshes == 2,
       "Continue at the first new segment after a transient playlist outage");
 try { await rolling.Next(new CancellationToken(true)); throw new Exception("Cancellation ignored"); }
 catch (OperationCanceledException) { }
@@ -179,6 +208,29 @@ catch (System.IO.InvalidDataException) { }
 try { await Radio.CombineDays(available, outage, new CancellationToken(true)); throw new Exception("Cancellation ignored"); }
 catch (OperationCanceledException) { }
 Console.WriteLine("Offline checks passed.");
+if (args is ["--segment-vlc", var segmentPath])
+{
+    Core.Initialize("/Applications/VLC.app/Contents/MacOS/lib");
+    using var engine = new LibVLC("--no-video", "--aout=dummy");
+    var fixture = File.ReadAllBytes(segmentPath);
+    int reads = 0;
+    var source = new Broadcast(stations[0], sample, 0,
+        (_, _) => Task.FromResult(++reads == 1 ? "<html>Offline</html>"u8.ToArray() : fixture),
+        (_, _) => throw new IOException("End of fixture"));
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+    using var input = new AudioInput(source, timeout.Token);
+    using var media = new Media(engine, input);
+    media.AddOption(":demux=ts");
+    using var playback = new MediaPlayer(engine);
+    try
+    {
+        Check(playback.Play(media), "Start local stream");
+        while (playback.Time < 1000) await Task.Delay(100, timeout.Token);
+        Check(reads >= 2 && media.Statistics.DecodedAudio > 0, "Decode audio after rejected response");
+        Console.WriteLine("VLC decoded the replacement segment.");
+    }
+    finally { timeout.Cancel(); playback.Stop(); }
+}
 if (args is ["--timer-vlc", var audioPath])
 {
     Core.Initialize("/Applications/VLC.app/Contents/MacOS/lib");

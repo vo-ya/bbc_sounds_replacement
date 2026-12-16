@@ -50,6 +50,13 @@ dotnet publish Windows -c Release -o Windows/bin/preview
 - Run offline checks with `dotnet run --project Windows/Checks`.
 - Add `-- --live` to check schedules and audio segments for all stations.
 - On macOS with VLC 3 installed in Applications, run `VLC_PLUGIN_PATH=/Applications/VLC.app/Contents/MacOS/plugins dotnet run --project Windows/Checks -- --live --vlc` for muted playback tests.
+- To test recovery from an invalid audio response offline on macOS, use VLC 3 and FFmpeg with a temporary silent stream.
+
+```sh
+fixture=$(mktemp -d)/silence.ts
+ffmpeg -f lavfi -i anullsrc=r=48000:cl=stereo -t 8 -c:a aac -f mpegts "$fixture"
+VLC_PLUGIN_PATH=/Applications/VLC.app/Contents/MacOS/plugins dotnet run --project Windows/Checks -- --segment-vlc "$fixture"
+```
 
 ## Components
 

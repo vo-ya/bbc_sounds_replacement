@@ -343,7 +343,11 @@ class Broadcast(Station station, List<Segment> parts, int index,
         var audio = await Retry(async () =>
         {
             var bytes = await (fetch ?? Radio.Client.GetByteArrayAsync)(url, token);
-            if (bytes.Length == 0) throw new HttpRequestException("Empty audio segment.");
+            // The player uses the MPEG-TS demuxer. A successful HTTP response can
+            // still contain an error page or end in the middle of a packet.
+            const int packet = 188;
+            if (bytes.Length < packet * 2 || bytes.Length % packet != 0 || bytes[0] != 0x47 || bytes[packet] != 0x47)
+                throw new HttpRequestException("Invalid audio segment.");
             return bytes;
         }, token);
         index++;
