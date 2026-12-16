@@ -119,7 +119,7 @@ struct Home: View {
             Button("OK") {}
         } message:{ Text(r.message ?? "") }
         .alert("Save this programme?",isPresented:Binding(get:{r.confirm != nil},set:{if !$0 { r.confirm = nil }}),presenting:r.confirm) { show in
-            Button("Save") { accepted = true; r.jobs.append(show) }
+            Button("Save") { accepted = true; r.schedule(show) }
             Button("Cancel",role:.cancel) {}
         } message:{ _ in Text("Only record where permitted. Keep Relay open and your Mac awake through the end of the programme. Files use about 145 MB per hour in Music/Relay.") }
     }
@@ -258,7 +258,7 @@ struct Home: View {
                                     .accessibilityLabel((pause ? "Pause recording of " : "Play recording of ") + show.title)
                             } else {
                                 Button(queued ? "In queue" : r.upcoming ? "Schedule" : "Save") {
-                                    if accepted { r.jobs.append(show) } else { r.confirm = show }
+                                    if accepted { r.schedule(show) } else { r.confirm = show }
                                 }.disabled(queued).padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.1),in:Capsule())
                             }
                         }.padding(.vertical,11)

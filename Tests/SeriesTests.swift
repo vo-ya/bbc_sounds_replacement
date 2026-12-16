@@ -574,6 +574,27 @@ actor ScheduleProbe {
         precondition(afterScan.jobs.map(\.start) == [revised.start,second.start,music.start], "Update scheduled times only")
         scanner.jobs = []
         precondition(scanner.estimatedBytes == 0)
+        let booking = Radio(preferences:prefs)
+        booking.jobs = []
+        booking.subscriptions = []
+        booking.schedule(first)
+        booking.schedule(first)
+        precondition(booking.queue.count == 1)
+        booking.jobs = []
+        booking.shows = [first]
+        booking.subscribe(first,limit:0)
+        booking.schedule(first)
+        precondition(booking.queue.count == 1 && booking.jobs.isEmpty)
+        booking.subscriptions = []
+#if RELAY_TESTS
+        try Data([42]).write(to:first.file)
+        booking.schedule(first)
+        precondition(booking.jobs.isEmpty && booking.recording(for:first) != nil)
+        try FileManager.default.removeItem(at:first.file)
+        booking.schedule(first)
+        precondition(booking.jobs.count == 1)
+        booking.jobs = []
+#endif
         let missed = rows[0]
         scanner.finish(missed,created:false,failure:"Disconnected")
         precondition(scanner.failedRecordings.first?.reason == "Disconnected")

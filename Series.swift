@@ -99,6 +99,13 @@ extension Radio {
         let seconds = queue.reduce(0.0) { $0 + max(0,$1.end.timeIntervalSince($1.start)) }
         return Int64(exactly:(seconds * 40_000).rounded(.up)) ?? Int64.max
     }
+    func schedule(_ show:Show) {
+        guard !active.contains(show.id), !queue.contains(where:{ $0.id == show.id }) else { return }
+        if recording(for:show) != nil || FileManager.default.fileExists(atPath:show.file.path) { refresh() }
+        failedRecordings.removeAll { $0.id == show.id }
+        guard recording(for:show) == nil else { return }
+        jobs.append(show)
+    }
     func subscribe(_ show:Show, limit:Int) {
         guard !subscriptions.contains(where: { $0.id == show.seriesID }) else { return }
         var item = Subscription(id:show.seriesID,title:show.title,service:show.service_id,since:Date(),limit:limit)
@@ -171,8 +178,7 @@ extension Radio {
     }
     func retryRecording(_ job:Show) {
         guard canRetry(job), failedRecordings.contains(where:{ $0.id == job.id }) else { return }
-        failedRecordings.removeAll { $0.id == job.id }
-        jobs.append(job)
+        schedule(job)
     }
     func finish(_ job:Show, created:Bool, failure:String? = nil) {
         failedRecordings.removeAll { $0.id == job.id }
