@@ -2,9 +2,10 @@ import Foundation
 import AVFoundation
 
 actor ScheduleProbe {
-    var active = 0, peak = 0
+    var active = 0, peak = 0, calls = 0
     func load(_ day:Date, listings:[Date:Show]) async throws -> [Show] {
         active += 1
+        calls += 1
         peak = max(peak,active)
         defer { active -= 1 }
         try await Task.sleep(for:.milliseconds(150))
@@ -258,6 +259,35 @@ actor ScheduleProbe {
         var rescheduled = sub
         let moved = airing("new","a",1800)
         let otherDay = airing("tomorrow","d",86400)
+        let scanner = Radio(preferences:prefs)
+        var pending = sub
+        pending.pending = [otherDay]
+        let music = rows[4]
+        scanner.subscriptions = [pending,Subscription(id:music.seriesID,title:music.title,service:music.service_id,since:now,limit:0)]
+        let scans = ScheduleProbe()
+        let scanStart = ContinuousClock.now
+        await scanner.scan { station,day in
+            let show = station.id == music.service_id ? music : first
+            let fetched = try await scans.load(day,listings:[days[0]:show])
+            if day == days[2] { throw URLError(.timedOut) }
+            return fetched
+        }
+        let scanPeak = await scans.peak
+        let calls = await scans.calls
+        print("Series scan:",scanStart.duration(to:.now),"peak requests:",scanPeak,"calls:",calls)
+        precondition(scanPeak == 4 && calls == 6)
+        precondition(scanner.queue.map(\.id) == [first.id,music.id,otherDay.id])
+        let cancelledScan = Task {
+            await scanner.scan { _,_ in
+                try? await Task.sleep(for:.seconds(1))
+                return [second]
+            }
+        }
+        try await Task.sleep(for:.milliseconds(30))
+        cancelledScan.cancel()
+        await cancelledScan.value
+        precondition(scanner.queue.map(\.id) == [first.id,music.id,otherDay.id])
+        scanner.subscriptions = []
         let replacement = Show(pid:"replacement",service_id:first.service_id,start:now,end:second.end,
             programme:.init(id:"unrelated",ancestors:nil,titles:.init(primary:"Other",secondary:nil),
                             images:nil,synopses:nil))

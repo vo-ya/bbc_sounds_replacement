@@ -91,21 +91,34 @@ extension Radio {
             subscriptions[index] = item
         }
     }
-    func scan() async {
+    func scan(fetch:@escaping @Sendable (Station,Date) async throws -> [Show] = {
+        try await Show.schedule($0,day:$1)
+    }) async {
         let services = Set(subscriptions.map(\.service))
-        for station in Station.all where services.contains(station.id) {
-            var listings = [Show]()
-            for day in Show.scheduleDays(around:Date()) {
-                guard !Task.isCancelled else { return }
-                if let rows = try? await Show.schedule(station,day:day) {
-                    listings += rows
+        let days = Show.scheduleDays(around:Date())
+        let stations = Station.all.filter { services.contains($0.id) }
+        var pending = stations.flatMap { station in days.map { (station,$0) } }.makeIterator()
+        var results = [String:[Date:[Show]]]()
+        await withTaskGroup(of:(String,Date,[Show]).self) { group in
+            func enqueue() {
+                if !Task.isCancelled, let (station,day) = pending.next() {
+                    group.addTask { (station.id,day,(try? await fetch(station,day)) ?? []) }
                 }
             }
-            guard !Task.isCancelled, !listings.isEmpty else { continue }
-            for index in subscriptions.indices where subscriptions[index].service == station.id {
-                var item = subscriptions[index]
-                item.update(listings,manual:jobs,active:active,now:Date())
-                subscriptions[index] = item
+            for _ in 0..<4 { enqueue() }
+            for await (service,day,rows) in group {
+                guard !Task.isCancelled else { group.cancelAll(); break }
+                enqueue()
+                results[service,default:[:]][day] = rows
+                // Resolve repeats in the same order regardless of network timing.
+                guard let schedule = results[service], schedule.count == days.count else { continue }
+                let listings = days.flatMap { schedule[$0] ?? [] }
+                guard !listings.isEmpty else { continue }
+                for index in subscriptions.indices where subscriptions[index].service == service {
+                    var item = subscriptions[index]
+                    item.update(listings,manual:jobs,active:active,now:Date())
+                    subscriptions[index] = item
+                }
             }
         }
     }
