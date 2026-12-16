@@ -123,11 +123,12 @@ struct Home: View {
                 VStack(spacing:3) {
                     ForEach(Station.all) { s in
                         Button {
-                            if s != r.station { r.shows = []; r.station = s }
+                            if s == r.station {
+                                r.upcoming = false
+                                r.query = ""
+                            } else { r.station = s }
                             r.library = false
                             r.onDemand = false
-                            r.upcoming = false
-                            r.query = ""
                         } label:{
                             HStack {
                                 Text(s.badge).font(.system(size:14,weight:.black)).foregroundStyle(.black)

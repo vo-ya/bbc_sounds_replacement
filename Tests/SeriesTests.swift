@@ -64,7 +64,14 @@ actor ScheduleProbe {
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
         let radio = Radio(preferences:prefs)
+        radio.shows = [rows[0]]
+        radio.playing = Station.all[0]
+        radio.query = "old filter"
+        radio.upcoming = true
         radio.station = Station.all[2]
+        precondition(radio.query.isEmpty && !radio.upcoming && radio.shows.isEmpty)
+        precondition(radio.programme(at:now)?.id == rows[0].id)
+        radio.playing = nil
         let reopenedStation = Radio(preferences:prefs)
         precondition(reopenedStation.station == Station.all[2] && reopenedStation.player.currentItem == nil)
         prefs.set("no-longer-listed",forKey:"selectedStation")

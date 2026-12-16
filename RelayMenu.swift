@@ -190,7 +190,7 @@ struct RelayMenu: View {
         Menu {
             ForEach(Station.all) { choice in
                 Button {
-                    if choice != r.station { r.shows = []; r.station = choice }
+                    r.station = choice
                     r.play(choice)
                 } label: {
                     if loaded && choice == r.playing {

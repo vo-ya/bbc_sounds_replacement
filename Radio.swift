@@ -134,6 +134,10 @@ extension Show.Programme {
     @Published var station = Station.all[0] {
         didSet {
             guard oldValue != station else { return }
+            if playing == oldValue && !shows.isEmpty { playbackShows = shows }
+            shows = []
+            query = ""
+            upcoming = false
             scheduleNotice = nil
             preferences.set(station.id,forKey:"selectedStation")
         }
