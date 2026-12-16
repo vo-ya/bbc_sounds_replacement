@@ -9,6 +9,19 @@ import AVFoundation
         defer { prefs.removePersistentDomain(forName:suite) }
         let radio = Radio(preferences:prefs)
         radio.player.isMuted = true
+        let delegate = RelayDelegate()
+        delegate.radio = radio
+        delegate.confirmQuit = { _ in preconditionFailure("Idle quit should not prompt") }
+        precondition(delegate.applicationShouldTerminate(NSApp) == .terminateNow)
+        radio.active = ["recording"]
+        delegate.confirmQuit = { alert in
+            precondition(alert.buttons.map(\.title) == ["Keep Recording","Quit Relay"])
+            return .alertFirstButtonReturn
+        }
+        precondition(delegate.applicationShouldTerminate(NSApp) == .terminateCancel)
+        delegate.confirmQuit = { _ in .alertSecondButtonReturn }
+        precondition(delegate.applicationShouldTerminate(NSApp) == .terminateNow)
+        radio.active = []
         let screen = NSRect(x:0,y:60,width:1024,height:700)
         let mini = MiniPlayerPanel { _ in screen }
         let menu = RelayMenu(r:radio,catalogue:Catalogue(defaults:prefs),mini:mini)

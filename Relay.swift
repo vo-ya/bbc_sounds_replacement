@@ -1,8 +1,24 @@
 import SwiftUI
 import AVFoundation
 
+@MainActor final class RelayDelegate: NSObject, NSApplicationDelegate {
+    weak var radio: Radio?
+    var confirmQuit: (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }
+
+    func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
+        guard let radio, !radio.active.isEmpty else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = "Quit while recording?"
+        alert.informativeText = "Relay is saving audio. Quitting now may leave a recording incomplete."
+        alert.addButton(withTitle:"Keep Recording")
+        alert.addButton(withTitle:"Quit Relay")
+        return confirmQuit(alert) == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+    }
+}
+
 #if !RELAY_TESTS
 @main struct Relay: App {
+    @NSApplicationDelegateAdaptor(RelayDelegate.self) var delegate
     @StateObject var radio = Radio(automaticUpdates:true)
     @StateObject var catalogue = Catalogue()
     @StateObject var mini = MiniPlayerPanel()
@@ -11,6 +27,7 @@ import AVFoundation
             Home(r:radio,catalogue:catalogue).preferredColorScheme(.dark)
                 .frame(minWidth:880,minHeight:620)
                 .onAppear {
+                    delegate.radio = radio
                     if let url = Bundle.main.url(forResource:"Relay",withExtension:"icns"),
                        let icon = NSImage(contentsOf:url) {
                         NSApp.applicationIconImage = icon
