@@ -410,8 +410,7 @@ extension Home {
                             ForEach(Subscription.retentionLimits,id:\.self) { Text("Latest \($0)").tag($0) }
                         }.frame(width:145)
                         Button("Unsubscribe") {
-                            let key = item.id
-                            r.subscriptions.removeAll { $0.id == key }
+                            r.unsubscribe(item.id)
                         }.foregroundStyle(orange)
                     }
                 }

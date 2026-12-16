@@ -474,6 +474,12 @@ actor ScheduleProbe {
         cancelledScan.cancel()
         await cancelledScan.value
         precondition(scanner.queue.map(\.id) == [first.id,music.id,otherDay.id])
+        scanner.active = [first.id]
+        scanner.unsubscribe(first.seriesID)
+        precondition(scanner.queue.contains { $0.id == first.id })
+        precondition(!scanner.queue.contains { $0.id == otherDay.id })
+        scanner.finish(first,created:false)
+        precondition(!scanner.queue.contains { $0.id == first.id })
         scanner.subscriptions = []
         scanner.jobs = [first,second,music]
         scanner.active = [second.id]

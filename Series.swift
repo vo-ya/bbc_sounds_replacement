@@ -100,6 +100,13 @@ extension Radio {
         item.update(shows,manual:jobs,active:active,now:Date())
         subscriptions.append(item)
     }
+    func unsubscribe(_ id:String) {
+        guard let index = subscriptions.firstIndex(where:{ $0.id == id }) else { return }
+        // A save already in progress finishes as a one-off without retention.
+        let running = subscriptions[index].pending.filter { active.contains($0.id) }
+        if !running.isEmpty { jobs.append(contentsOf:running) }
+        subscriptions.remove(at:index)
+    }
     func cancel(_ show:Show) {
         jobs.removeAll { $0.id == show.id }
         if let index = subscriptions.firstIndex(where: { $0.id == show.seriesID }) {

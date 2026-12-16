@@ -138,7 +138,7 @@ Use **Find a recording** to filter saved programmes by filename. The queue and s
 
 Relay checks recording schedules every ten minutes. A one-off recording follows revised times when the BBC keeps the same broadcast and episode IDs. Series subscriptions match the station and BBC programme identifier, falling back to the title when necessary. Relay skips previously recorded episode IDs. Schedule changes or inconsistent BBC metadata can cause missed or duplicate recordings.
 
-Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a successful automatic save, Relay moves older recordings from that subscription to the Mac’s Trash. Manual saves are excluded. **Cancel** skips one airing. **Unsubscribe** stops future automatic recordings and leaves saved files alone.
+Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a successful automatic save, Relay moves older recordings from that subscription to the Mac’s Trash. Manual saves are excluded. **Cancel** skips one airing. **Unsubscribe** stops future automatic recordings. A recording in progress finishes as a one-off, and saved files stay in place.
 
 ## Development
 
