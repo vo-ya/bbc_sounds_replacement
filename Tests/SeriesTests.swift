@@ -16,6 +16,9 @@ actor ScheduleProbe {
 
 @main struct SeriesTests {
     @MainActor static func main() async throws {
+        precondition(Radio.liveDelay(length:3600,position:3570.01) == nil)
+        precondition(Radio.liveDelay(length:3600,position:3570) == "0:30 behind live")
+        precondition(Radio.liveDelay(length:7200,position:30) == "1:59:30 behind live")
         let playlist = ["#EXTINF:4,", "#EXTINF:8,", "#EXTINF:6,"]
         let middle = try Recorder.startPoint(playlist,offset:10)
         precondition(middle.index == -2 && middle.skip == 6)

@@ -386,14 +386,20 @@ struct Home: View {
                     HStack {
                         Text(r.live ? time(r.clock.addingTimeInterval(-r.position)) : "0:00")
                         Spacer()
-                        if let drag = r.drag { Text(r.live ? time(r.clock.addingTimeInterval(drag-r.position)) : elapsed(drag)).foregroundStyle(orange) }
+                        if let drag = r.drag {
+                            Text(r.live ? time(r.clock.addingTimeInterval(drag-r.position)) : elapsed(drag)).foregroundStyle(orange)
+                        } else if let delay = r.liveDelay {
+                            Text(delay).foregroundStyle(orange)
+                        }
                         Spacer()
                         Text(r.live ? time(r.clock.addingTimeInterval(r.length-r.position)) : elapsed(r.length))
                     }.font(.caption).foregroundStyle(.secondary)
                 }
             }
             if let station = r.playing {
-                Button("● LIVE") { r.returnToLive() }.foregroundStyle(orange).help("Return to live " + station.name)
+                Button(r.liveDelay == nil ? "● LIVE" : "Go Live") { r.returnToLive() }
+                    .foregroundStyle(orange).help("Return to live " + station.name)
+                    .accessibilityLabel("Return to live " + station.name)
             } else if !r.live {
                 PlaybackSpeedMenu(r:r)
             }

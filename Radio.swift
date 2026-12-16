@@ -346,13 +346,18 @@ extension Show.Programme {
         guard let range, player.currentTime().seconds.isFinite else { return 0 }
         return min(length,max(0,player.currentTime().seconds - range.start.seconds))
     }
+    static func liveDelay(length:Double,position:Double) -> String? {
+        let seconds = length - position
+        guard seconds.isFinite, seconds >= 30 else { return nil }
+        return elapsed(seconds) + " behind live"
+    }
+    var liveDelay: String? {
+        live ? Self.liveDelay(length:length,position:drag ?? position) : nil
+    }
     var spokenPosition: String {
         guard length > 0 else { return "Unavailable" }
         let value = drag ?? position
-        if live {
-            let delay = length - value
-            return delay < 30 ? "Live" : elapsed(delay) + " behind live"
-        }
+        if live { return liveDelay ?? "Live" }
         return elapsed(value) + " of " + elapsed(length)
     }
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }

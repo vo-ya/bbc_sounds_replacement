@@ -72,7 +72,7 @@ Choose a station in the sidebar and press **Listen live**. To catch the beginnin
 - **Coming up** shows scheduled programmes through the next BBC broadcast day. Relay displays times in your Mac’s time zone.
 - Click a title in the schedule for programme details. When the BBC links a series, you can follow it or browse its episodes.
 - **Find a show** matches words in any order across the programme title and episode subtitle. You can leave out accents.
-- **LIVE** returns to the current broadcast after rewinding. Use the timeline or the 30-second buttons to move through the stream.
+- **Go Live** returns to the current broadcast after rewinding. The timeline shows the delay when you’re at least 30 seconds behind. Use the timeline or the 30-second buttons to move through the stream.
 
 With Relay active, open **Playback** in the Mac menu bar or use **⌥⌘P** to play or pause, **⌥⌘←** and **⌥⌘→** to skip 30 seconds, and **⌥⌘L** to return to live radio. Use **⌥⌘↑** and **⌥⌘↓** to adjust Relay’s volume and **⌥⌘U** to mute or unmute.
 
