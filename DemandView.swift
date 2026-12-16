@@ -22,6 +22,10 @@ extension Home {
                     Label("Favourites",systemImage:"star.fill").font(.headline)
                         .foregroundStyle(catalogue.section == .stations ? orange : .white)
                 }
+                Button { catalogue.section = .saved } label: {
+                    Label("Saved",systemImage:"bookmark.fill").font(.headline)
+                        .foregroundStyle(catalogue.section == .saved ? orange : .white)
+                }
                 if catalogue.section == .results && catalogue.canReturn {
                     Button { catalogue.backToResults() } label: { Label("Results",systemImage:"chevron.left") }
                 }
@@ -45,6 +49,21 @@ extension Home {
             switch catalogue.section {
             case .stations: favouritesView
             case .following: followingView
+            case .saved:
+                if catalogue.savedEpisodes.isEmpty {
+                    ContentUnavailableView("No saved episodes",systemImage:"bookmark",
+                        description:Text("Click the bookmark beside an episode to save it for later."))
+                } else {
+                    Text("Saved episodes").font(.title2.bold())
+                    ScrollView {
+                        LazyVStack(spacing:14) {
+                            ForEach(catalogue.savedEpisodes) { item in
+                                episodeRow(item)
+                                Divider()
+                            }
+                        }
+                    }
+                }
             case .results: catalogueResults
             }
         }.padding(26).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
@@ -115,12 +134,18 @@ extension Home {
     func episodeRow(_ item:Listing,container:String? = nil) -> some View {
         let current = r.episode?.id == item.id && r.player.currentItem != nil
         let series = container?.hasPrefix("network:") == true ? nil : container
+        let saved = catalogue.savedEpisodes.contains { $0.id == item.id }
+        let label = (saved ? "Remove from saved episodes, " : "Save episode, ") + item.title
         return HStack(spacing:12) {
             episodeButton(item,current:current,series:series)
             if r.resolving != item.id, let position = r.resumePosition(.episode(item.id)) {
                 ResumeMenu(position:position,resume:{ r.listen(item,container:series) },
                            restart:{ r.listen(item,container:series,fromBeginning:true) })
             }
+            Button { catalogue.toggleSaved(item,series:series) } label: {
+                Image(systemName:saved ? "bookmark.fill" : "bookmark")
+                    .font(.title3).foregroundStyle(saved ? orange : .secondary).frame(width:28,height:32)
+            }.accessibilityLabel(label).help(label)
         }
     }
 
@@ -132,7 +157,7 @@ extension Home {
                 artwork(item,width:128)
                 VStack(alignment:.leading,spacing:5) {
                     Text(item.title).font(.headline).lineLimit(2)
-                    if (catalogue.section == .stations || (catalogue.selection?.0.hasPrefix("network:") ?? true)) && item.title != item.titles.primary { Text(item.titles.primary).lineLimit(1) }
+                    if (catalogue.section == .stations || catalogue.section == .saved || (catalogue.selection?.0.hasPrefix("network:") ?? true)) && item.title != item.titles.primary { Text(item.titles.primary).lineLimit(1) }
                     if let text = item.synopses?.short { Text(text).lineLimit(2).foregroundStyle(.secondary) }
                     Text(item.detail).font(.caption).foregroundStyle(orange)
                 }

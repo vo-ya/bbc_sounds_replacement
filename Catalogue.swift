@@ -15,14 +15,14 @@ struct DecodedRow<Value:Decodable>: Decodable {
     }
 }
 
-struct Listing: Decodable, Identifiable {
-    struct Titles: Decodable { let primary: String; let secondary: String? }
-    struct Label: Decodable { let label: String? }
-    struct Network: Decodable { let short_title: String? }
-    struct Summary: Decodable { let short: String? }
+struct Listing: Codable, Identifiable {
+    struct Titles: Codable { let primary: String; let secondary: String? }
+    struct Label: Codable { let label: String? }
+    struct Network: Codable { let short_title: String? }
+    struct Summary: Codable { let short: String? }
     let id: String
     let titles: Titles
-    struct Container: Decodable { let id: String? }
+    struct Container: Codable { let id: String? }
     var container: Container? = nil
     let image_url: String?
     let network: Network?
@@ -145,11 +145,23 @@ enum BBC {
 }
 
 @MainActor final class Catalogue: ObservableObject {
-    enum Section { case following, stations, results }
+    enum Section { case following, stations, saved, results }
     struct Followed: Codable, Identifiable {
         let id, title: String
     }
     @Published var section = Section.stations
+    @Published private(set) var savedEpisodes: [Listing]
+
+    func toggleSaved(_ item:Listing, series:String? = nil) {
+        if let index = savedEpisodes.firstIndex(where:{ $0.id == item.id }) {
+            savedEpisodes.remove(at:index)
+        } else {
+            var copy = item
+            if let series { copy.container = .init(id:series) }
+            savedEpisodes.insert(copy,at:0)
+        }
+        defaults.set(try? JSONEncoder().encode(savedEpisodes),forKey:"savedEpisodes")
+    }
     @Published private(set) var followed: [Followed]
     @Published private(set) var latest = [String:Listing]()
     @Published private(set) var followingErrors = Set<String>()
@@ -246,6 +258,7 @@ enum BBC {
          }) {
         self.defaults = defaults
         self.findShows = findShows
+        savedEpisodes = Self.restore(defaults.data(forKey:"savedEpisodes"),name:\.titles.primary)
         followed = Self.restore(defaults.data(forKey:"followedShows"),name:\.title)
         self.loadStation = loadStation
         favourites = Self.restore(defaults.data(forKey:"demandStations"),name:\.short_title)
