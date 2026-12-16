@@ -29,10 +29,10 @@ actor SampleLoader {
         defer { defaults.removePersistentDomain(forName:suite) }
         let source = SampleLoader()
         let stations = ["scotland","one","two","three","four","five","six"].map { BBC.Channel(id:$0,short_title:$0) }
-        let original = Catalogue(defaults:defaults) { try await source.load($0) }
+        let original = Catalogue(defaults:defaults,loadStation:{ try await source.load($0) })
         await original.fetchFavourites()
         for station in stations.dropLast() { original.toggle(station) }
-        let restored = Catalogue(defaults:defaults) { try await source.load($0) }
+        let restored = Catalogue(defaults:defaults,loadStation:{ try await source.load($0) })
         let initial = await source.calls
         precondition(initial.isEmpty && restored.favourites.map(\.id) == stations.dropLast().map(\.id))
         await restored.fetchFavourites()
@@ -90,6 +90,31 @@ actor SampleLoader {
                  {"id":"playable_search","data":\#(mixed)}]}
         """#.utf8))
         precondition(hits.series.map(\.id) == ["one"] && hits.episodes.map(\.id) == ["one"])
+        var queries = [String]()
+        let browsing = Catalogue(defaults:defaults,findShows:{ term in
+            queries.append(term)
+            if queries.count > 1 { throw URLError(.notConnectedToInternet) }
+            return hits
+        })
+        browsing.query = " First "
+        browsing.search()
+        await browsing.request?.value
+        browsing.open(("one","First"))
+        precondition(browsing.canReturn)
+        browsing.backToResults()
+        await browsing.request?.value
+        precondition(queries == ["First"] && browsing.error == nil && !browsing.busy)
+        precondition(browsing.series.map(\.id) == ["one"] && browsing.episodes.map(\.id) == ["one"])
+        browsing.load()
+        await browsing.request?.value
+        precondition(queries.count == 2 && browsing.error != nil && browsing.series.count == 1)
+        browsing.section = .following
+        browsing.open(("one","First"))
+        browsing.request?.cancel()
+        precondition(!browsing.canReturn)
+        browsing.open(("network:one","One"))
+        browsing.request?.cancel()
+        precondition(!browsing.canReturn)
         library.apply(.init(total:4,data:[item]),more:false)
         library.apply(.init(total:4,data:[item,more]),more:true)
         precondition(library.nextOffset == 3 && library.episodes.map(\.id) == ["episode","second"])

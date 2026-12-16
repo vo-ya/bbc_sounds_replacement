@@ -23,7 +23,7 @@ extension Home {
                         .foregroundStyle(catalogue.section == .stations ? orange : .white)
                 }
                 if catalogue.section == .results && catalogue.canReturn {
-                    Button { catalogue.open(nil) } label: { Label("Results",systemImage:"chevron.left") }
+                    Button { catalogue.backToResults() } label: { Label("Results",systemImage:"chevron.left") }
                 }
                 Spacer()
                 Menu("Stations") {

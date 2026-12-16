@@ -199,7 +199,8 @@ enum BBC {
     private(set) var request: Task<Void,Never>?
     private(set) var retryMore = false
     private var searchTerm = ""
-    var canReturn: Bool { selection != nil && !searchTerm.isEmpty }
+    private var previousResults: (series:[Listing], episodes:[Listing])?
+    var canReturn: Bool { previousResults != nil }
 
     @Published var picking = false
     @Published var filter = ""
@@ -211,13 +212,16 @@ enum BBC {
     @Published private(set) var fetching = false
     @Published private(set) var completed = 0
     private let defaults: UserDefaults
+    private let findShows: (String) async throws -> BBC.Results
     private let loadStation: @Sendable (String) async throws -> BBC.Page
 
     init(defaults:UserDefaults = .standard,
+         findShows:@escaping (String) async throws -> BBC.Results = BBC.search,
          loadStation:@escaping @Sendable (String) async throws -> BBC.Page = {
              try await BBC.episodes("network:" + $0,offset:0)
          }) {
         self.defaults = defaults
+        self.findShows = findShows
         followed = Self.restore(defaults.data(forKey:"followedShows"),name:\.title)
         self.loadStation = loadStation
         favourites = Self.restore(defaults.data(forKey:"demandStations"),name:\.short_title)
@@ -288,7 +292,25 @@ enum BBC {
         searchTerm = query.trimmingCharacters(in:.whitespacesAndNewlines)
         if searchTerm.isEmpty { section = home } else { open(nil) }
     }
+    func backToResults() {
+        guard let previousResults else { return }
+        request?.cancel()
+        self.previousResults = nil
+        selection = nil
+        series = previousResults.series
+        episodes = previousResults.episodes
+        total = episodes.count
+        nextOffset = 0
+        canLoadMore = false
+        error = nil
+        busy = false
+    }
     func open(_ show:(String,String)?) {
+        if let show, section == .results, selection == nil, series.contains(where:{ $0.id == show.0 }) {
+            previousResults = (series,episodes)
+        } else {
+            previousResults = nil
+        }
         section = .results
         selection = show
         series = []
@@ -322,7 +344,7 @@ enum BBC {
                     try Task.checkCancellation()
                     apply(page,more:more)
                 } else {
-                    let hits = try await BBC.search(searchTerm)
+                    let hits = try await findShows(searchTerm)
                     try Task.checkCancellation()
                     series = hits.series
                     episodes = hits.episodes
