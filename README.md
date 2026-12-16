@@ -67,7 +67,7 @@ The BBC controls programme availability and the length of the rewind window. The
 
 Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station.
 
-- **Listen again** lists programmes that started within the recent rewind window. Playback continues into the next broadcast.
+- **Listen again** lists recent programmes. If the stream no longer includes a programme’s start, Relay warns you. Otherwise playback continues into the next broadcast.
 - **Coming up** shows scheduled programmes through the next BBC broadcast day. Relay displays times in your Mac’s time zone.
 - **LIVE** returns to the current broadcast after rewinding. Use the timeline or the 30-second buttons to move through the stream.
 

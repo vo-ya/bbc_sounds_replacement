@@ -107,6 +107,28 @@ import AVFoundation
         try await Task.sleep(for:.milliseconds(250))
         episodeRadio.toggle()
         precondition(prefs.dictionary(forKey:"playbackProgress")?["episode:" + item.id] != nil)
+        // Use a real seekable item with the live player's fallback broadcast clock.
+        let replay = Radio(preferences:prefs)
+        replay.player.isMuted = true
+        func prepareReplay(_ secondsBehind:Double) async throws {
+            replay.playing = Station.all[0]
+            replay.pending = now.addingTimeInterval(-secondsBehind)
+            replay.wantsPlay = true
+            replay.player.replaceCurrentItem(with:AVPlayerItem(url:audioURL))
+            for _ in 0..<100 where replay.length == 0 || replay.player.currentItem?.status != .readyToPlay {
+                try await Task.sleep(for:.milliseconds(50))
+            }
+            precondition(replay.length > 0)
+            replay.tick(at:now)
+        }
+        try await prepareReplay(60)
+        precondition(replay.message?.contains("rewind window") == true && replay.player.currentItem == nil)
+        precondition(replay.pending == nil && replay.playing == nil && !replay.wantsPlay)
+        replay.message = nil
+        try await prepareReplay(25)
+        try await Task.sleep(for:.milliseconds(250))
+        precondition(replay.position >= 4.8 && replay.position < 6 && replay.player.rate > 0 && replay.message == nil)
+        replay.toggle()
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         radio.player.isMuted = true
         radio.play(file:missing)

@@ -302,6 +302,7 @@ struct Show: Codable, Identifiable {
         playing = station
         pending = date
         wantsPlay = true
+        player.pause()
         player.replaceCurrentItem(with:AVPlayerItem(url:url))
         resumeAt = resumeKey.flatMap { preferences.dictionary(forKey:"playbackProgress")?[$0] as? Double }
         lastCheckpoint = Date()
@@ -317,13 +318,27 @@ struct Show: Codable, Identifiable {
         if wantsPlay { player.pause(); checkpoint() }
         else {
             if !live && position >= length-0.3 { seek(0) }
-            player.play()
+            if pending == nil { player.play() }
         }
         wantsPlay.toggle()
     }
     @Published private(set) var sleepDeadline: Date?
     func setSleepTimer(minutes:Int?) {
         sleepDeadline = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
+    }
+
+    private func playbackFailed(_ reason:String) {
+        message = reason
+        player.replaceCurrentItem(with:nil)
+        playing = nil
+        playbackShows = []
+        local = nil
+        episode = nil
+        episodeContainer = nil
+        drag = nil
+        pending = nil
+        resumeAt = nil
+        wantsPlay = false
     }
 
     func tick(at instant:Date = Date()) {
@@ -337,16 +352,7 @@ struct Show: Codable, Identifiable {
         }
         if let item = player.currentItem {
             if item.status == .failed {
-                message = item.error?.localizedDescription ?? "Stream unavailable. Try the BBC directory."
-                player.replaceCurrentItem(with:nil)
-                playing = nil
-                playbackShows = []
-                local = nil
-                episode = nil
-                episodeContainer = nil
-                drag = nil
-                pending = nil
-                wantsPlay = false
+                playbackFailed(item.error?.localizedDescription ?? "Stream unavailable. Try the BBC directory.")
             } else if let saved = resumeAt, item.status == .readyToPlay {
                 if length > 0 {
                     resumeAt = nil
@@ -358,9 +364,14 @@ struct Show: Codable, Identifiable {
                     if player.currentTime().seconds > 3 { resumeAt = nil }
                 }
             } else if let date = pending, item.status == .readyToPlay && length > 0 {
-                pending = nil
-                seek(position + date.timeIntervalSince(clock))
-                if wantsPlay { player.play() }
+                let target = position + date.timeIntervalSince(clock)
+                if target < 0 {
+                    playbackFailed("The programme start is outside the available rewind window.")
+                } else {
+                    pending = nil
+                    seek(target)
+                    if wantsPlay { player.play() }
+                }
             } else if !live && player.rate == 0 && length > 0 && position >= length-0.3 {
                 if wantsPlay { checkpoint() }
                 wantsPlay = false
