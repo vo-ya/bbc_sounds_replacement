@@ -54,6 +54,24 @@ actor SampleLoader {
         original.toggleShow("show",title:"Test series")
         let library = Catalogue(defaults:defaults)
         precondition(library.home == .following && library.followed.map(\.id) == ["show"])
+        let damagedSuite = "RelayTests." + UUID().uuidString
+        let damaged = UserDefaults(suiteName:damagedSuite)!
+        defer { damaged.removePersistentDomain(forName:damagedSuite) }
+        damaged.set(Data(#"""
+        [{"id":"a","title":"First"},null,{},{"id":"a","title":"Duplicate"},
+         {"id":" ","title":"Missing ID"},{"id":"b","title":"Second"}]
+        """#.utf8),forKey:"followedShows")
+        damaged.set(Data(#"""
+        [42,{"id":"two","short_title":"Two"},{"id":"two","short_title":"Duplicate"},
+         {"id":"bad","short_title":""},{"id":"one","short_title":"One"}]
+        """#.utf8),forKey:"demandStations")
+        let repaired = Catalogue(defaults:damaged)
+        precondition(repaired.followed.map(\.title) == ["First","Second"])
+        precondition(repaired.favourites.map(\.short_title) == ["Two","One"])
+        repaired.toggleShow("a",title:"First")
+        repaired.toggle(stations[2])
+        let reopened = Catalogue(defaults:damaged)
+        precondition(reopened.followed.map(\.id) == ["b"] && reopened.favourites.map(\.id) == ["one"])
         let item = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"Test series"}}"#.utf8))
         precondition(item.container == nil)
         let feedItem = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"episode","titles":{"primary":"Test series"},"container":{"type":"brand","id":"show"}}"#.utf8))

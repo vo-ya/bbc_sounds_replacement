@@ -1,6 +1,11 @@
 import Foundation
 import Combine
 
+private struct DecodedRow<Value:Decodable>: Decodable {
+    let item: Value?
+    init(from decoder:Decoder) { item = try? Value(from:decoder) }
+}
+
 struct Listing: Decodable, Identifiable {
     struct Titles: Decodable { let primary: String; let secondary: String? }
     struct Label: Decodable { let label: String? }
@@ -30,14 +35,10 @@ enum BBC {
         try await fetch(URL(string:"https://rms.api.bbc.co.uk/v2/networks?limit=100")!)
     }
     private struct Rows: Decodable {
-        struct Row: Decodable {
-            let item: Listing?
-            init(from decoder:Decoder) { item = try? Listing(from:decoder) }
-        }
         let count: Int
         let items: [Listing]
         init(from decoder:Decoder) throws {
-            let rows = try [Row](from:decoder)
+            let rows = try [DecodedRow<Listing>](from:decoder)
             count = rows.count
             var ids = Set<String>()
             items = rows.compactMap(\.item).filter {
@@ -217,9 +218,19 @@ enum BBC {
              try await BBC.episodes("network:" + $0,offset:0)
          }) {
         self.defaults = defaults
-        followed = (try? JSONDecoder().decode([Followed].self,from:defaults.data(forKey:"followedShows") ?? Data())) ?? []
+        followed = Self.restore(defaults.data(forKey:"followedShows"),name:\.title)
         self.loadStation = loadStation
-        favourites = (try? JSONDecoder().decode([BBC.Channel].self,from:defaults.data(forKey:"demandStations") ?? Data())) ?? []
+        favourites = Self.restore(defaults.data(forKey:"demandStations"),name:\.short_title)
+    }
+
+    private static func restore<T:Decodable & Identifiable>(_ data:Data?, name:KeyPath<T,String>) -> [T] where T.ID == String {
+        guard let data, let rows = try? JSONDecoder().decode([DecodedRow<T>].self,from:data) else { return [] }
+        var ids = Set<String>()
+        return rows.compactMap(\.item).filter {
+            !$0.id.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
+            !$0[keyPath:name].trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
+            ids.insert($0.id).inserted
+        }
     }
 
     func directory() async {
