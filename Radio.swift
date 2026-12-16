@@ -132,7 +132,11 @@ extension Show.Programme {
     @Published var drag: Double?
     @Published var confirm: Show?
     @Published var station = Station.all[0] {
-        didSet { if oldValue != station { scheduleNotice = nil } }
+        didSet {
+            guard oldValue != station else { return }
+            scheduleNotice = nil
+            preferences.set(station.id,forKey:"selectedStation")
+        }
     }
     @Published var library = false
     @Published var onDemand = false
@@ -264,6 +268,8 @@ extension Show.Programme {
     var clock: Date { player.currentItem?.currentDate() ?? now.addingTimeInterval(position-length-20) }
     init(automaticUpdates:Bool = false, preferences:UserDefaults = .standard) {
         self.preferences = preferences
+        if let id = preferences.string(forKey:"selectedStation"),
+           let saved = Station.all.first(where:{ $0.id == id }) { station = saved }
         progress = preferences.dictionary(forKey:"playbackProgress") as? [String:Double] ?? [:]
         let speed = preferences.float(forKey:"playbackSpeed")
         if Self.playbackSpeeds.contains(speed) { playbackSpeed = speed }

@@ -64,6 +64,12 @@ actor ScheduleProbe {
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
         let radio = Radio(preferences:prefs)
+        radio.station = Station.all[2]
+        let reopenedStation = Radio(preferences:prefs)
+        precondition(reopenedStation.station == Station.all[2] && reopenedStation.player.currentItem == nil)
+        prefs.set("no-longer-listed",forKey:"selectedStation")
+        precondition(Radio(preferences:prefs).station == Station.all[0])
+        radio.station = Station.all[0]
         radio.volume = 0.25
         radio.toggleMute()
         precondition(radio.player.isMuted && radio.player.volume == 0.25)

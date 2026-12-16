@@ -65,7 +65,7 @@ The BBC controls programme availability and the length of the rewind window. The
 
 ![Relay playing BBC 6 Music from 13 minutes behind live, with the schedule and rewind timeline visible](docs/screenshots/live.png)
 
-Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station.
+Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station. Relay remembers your selected station and opens silently.
 
 - **Listen again** lists recent programmes. If the stream no longer includes a programme’s start, Relay warns you. Otherwise playback continues into the next broadcast.
 - **Coming up** shows scheduled programmes through the next BBC broadcast day. Relay displays times in your Mac’s time zone.
