@@ -258,6 +258,17 @@ actor ScheduleProbe {
         }
         precondition(speed.player.rate == 0.75 && speed.position > 3)
         speed.toggle()
+        prefs.set(["episode:kept":90.0,"episode:broken":"missing","episode:invalid":Double.infinity,
+                   "file:" + audioURL.lastPathComponent:-1.0] as [String:Any],forKey:"playbackProgress")
+        let damagedProgress = Radio(preferences:prefs)
+        precondition(damagedProgress.resumePosition(.episode("kept")) == 90)
+        precondition(damagedProgress.resumePosition(.episode("invalid")) == nil)
+        damagedProgress.player.isMuted = true
+        damagedProgress.play(file:audioURL)
+        precondition(damagedProgress.player.rate > 0)
+        for _ in 0..<100 where damagedProgress.length == 0 { try await Task.sleep(for:.milliseconds(50)) }
+        damagedProgress.toggle()
+        precondition(prefs.dictionary(forKey:"playbackProgress")?.keys.sorted() == ["episode:kept"])
         let fileKey = "file:" + audioURL.lastPathComponent
         let episodeKey = "episode:" + item.id
         for restart in [false,true] {

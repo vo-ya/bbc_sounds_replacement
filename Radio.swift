@@ -282,7 +282,7 @@ extension Show.Programme {
         self.preferences = preferences
         if let id = preferences.string(forKey:"selectedStation"),
            let saved = Station.all.first(where:{ $0.id == id }) { station = saved }
-        progress = preferences.dictionary(forKey:"playbackProgress") as? [String:Double] ?? [:]
+        progress = Self.savedProgress(in:preferences)
         let speed = preferences.float(forKey:"playbackSpeed")
         if Self.playbackSpeeds.contains(speed) { playbackSpeed = speed }
         if let saved = preferences.object(forKey:"relayVolume") as? Double {
@@ -374,6 +374,12 @@ extension Show.Programme {
     private var resumeAt: Double?
     private var lastCheckpoint = Date.distantPast
     @Published private var progress = [String:Double]()
+    private static func savedProgress(in preferences:UserDefaults) -> [String:Double] {
+        (preferences.dictionary(forKey:"playbackProgress") ?? [:]).compactMapValues { raw in
+            guard let seconds = raw as? Double, seconds.isFinite, seconds >= 3 else { return nil }
+            return seconds
+        }
+    }
     enum Source {
         case episode(String), file(URL)
         var key: String {
@@ -388,12 +394,11 @@ extension Show.Programme {
         return local.map { Source.file($0).key }
     }
     func resumePosition(_ source:Source) -> Double? {
-        guard source.key != resumeKey, let value = progress[source.key], value.isFinite, value >= 3 else { return nil }
-        return value
+        source.key == resumeKey ? nil : progress[source.key]
     }
     func checkpoint() {
         guard let key = resumeKey, resumeAt == nil, length > 0, player.currentItem?.status == .readyToPlay else { return }
-        var saved = preferences.dictionary(forKey:"playbackProgress") as? [String:Double] ?? [:]
+        var saved = Self.savedProgress(in:preferences)
         let point = position
         saved[key] = point >= 3 && point < length - 2 ? point : nil
         preferences.set(saved,forKey:"playbackProgress")
