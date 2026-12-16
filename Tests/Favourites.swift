@@ -27,6 +27,18 @@ actor SampleLoader {
         let suite = "RelayTests." + UUID().uuidString
         let defaults = UserDefaults(suiteName:suite)!
         defer { defaults.removePersistentDomain(forName:suite) }
+        let directory = try JSONDecoder().decode(BBC.Directory.self,from:Data(#"""
+        {"data":[null,{},{"id":"a","short_title":"One"},{"id":"a","short_title":"Duplicate"},
+                 {"id":"b","short_title":" "},{"id":"c","short_title":"Three"}]}
+        """#.utf8))
+        precondition(directory.data.map(\.id) == ["a","c"])
+        let unusable = try JSONDecoder().decode(BBC.Directory.self,from:Data(#"{"data":[null,{}]}"#.utf8))
+        precondition(unusable.data.isEmpty)
+        let picker = Catalogue(defaults:defaults)
+        await picker.directory { unusable }
+        precondition(picker.directoryError)
+        await picker.directory { directory }
+        precondition(!picker.directoryError && picker.networks.count == 2)
         let source = SampleLoader()
         let stations = ["scotland","one","two","three","four","five","six"].map { BBC.Channel(id:$0,short_title:$0) }
         let original = Catalogue(defaults:defaults,loadStation:{ try await source.load($0) })

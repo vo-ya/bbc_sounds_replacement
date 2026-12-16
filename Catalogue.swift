@@ -4,6 +4,15 @@ import Combine
 struct DecodedRow<Value:Decodable>: Decodable {
     let item: Value?
     init(from decoder:Decoder) { item = try? Value(from:decoder) }
+
+    static func unique(_ rows:[Self], name:KeyPath<Value,String>) -> [Value] where Value:Identifiable,Value.ID == String {
+        var ids = Set<String>()
+        return rows.compactMap(\.item).filter {
+            !$0.id.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
+            !$0[keyPath:name].trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
+            ids.insert($0.id).inserted
+        }
+    }
 }
 
 struct Listing: Decodable, Identifiable {
@@ -30,7 +39,13 @@ struct Listing: Decodable, Identifiable {
 
 enum BBC {
     struct Channel:Codable,Identifiable { let id, short_title:String }
-    struct Directory:Decodable { let data:[Channel] }
+    struct Directory:Decodable {
+        let data:[Channel]
+        init(from decoder:Decoder) throws {
+            struct Response:Decodable { let data:[DecodedRow<Channel>] }
+            data = DecodedRow.unique(try Response(from:decoder).data,name:\.short_title)
+        }
+    }
     static func networks() async throws -> Directory {
         try await fetch(URL(string:"https://rms.api.bbc.co.uk/v2/networks?limit=100")!)
     }
@@ -229,19 +244,14 @@ enum BBC {
 
     private static func restore<T:Decodable & Identifiable>(_ data:Data?, name:KeyPath<T,String>) -> [T] where T.ID == String {
         guard let data, let rows = try? JSONDecoder().decode([DecodedRow<T>].self,from:data) else { return [] }
-        var ids = Set<String>()
-        return rows.compactMap(\.item).filter {
-            !$0.id.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
-            !$0[keyPath:name].trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
-            ids.insert($0.id).inserted
-        }
+        return DecodedRow.unique(rows,name:name)
     }
 
-    func directory() async {
+    func directory(loader:() async throws -> BBC.Directory = BBC.networks) async {
         guard networks.isEmpty else { return }
         directoryError = false
         do {
-            networks = try await BBC.networks().data
+            networks = try await loader().data
             directoryError = networks.isEmpty
         } catch { directoryError = true }
     }
