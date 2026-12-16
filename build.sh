@@ -1,7 +1,9 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-app=Relay.app/Contents
+stage=$(mktemp -d .relay-build.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+app="$stage/Relay.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 swift -module-cache-path "${TMPDIR:-/tmp}/RelayModules" Assets/Icon.swift "$app/Resources/Relay.icns"
 cp Stations.txt "$app/Resources/"
@@ -19,4 +21,17 @@ cat > "$app/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 swiftc -target "$(uname -m)-apple-macos14.0" -module-cache-path "${TMPDIR:-/tmp}/RelayModules" -parse-as-library *.swift -o "$app/MacOS/Relay"
-codesign --force -s - Relay.app
+codesign --force -s - "$stage/Relay.app"
+codesign --verify --strict "$stage/Relay.app"
+# Keep the last signed build usable until its replacement is ready.
+swift -module-cache-path "${TMPDIR:-/tmp}/RelayModules" - "$stage/Relay.app" <<'SWIFT'
+import Foundation
+let files = FileManager.default
+let source = URL(fileURLWithPath:CommandLine.arguments[1])
+let target = URL(fileURLWithPath:"Relay.app")
+if files.fileExists(atPath:target.path) {
+    _ = try files.replaceItemAt(target,withItemAt:source,options:.usingNewMetadataOnly)
+} else {
+    try files.moveItem(at:source,to:target)
+}
+SWIFT

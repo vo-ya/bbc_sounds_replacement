@@ -148,6 +148,7 @@ For Windows, see [build instructions and tests](Windows/README.md#development). 
 
 | Command | What it checks |
 | --- | --- |
+| `bash Tests/build.sh` | Builds a temporary app and verifies that a failed rebuild preserves the signed bundle |
 | `bash Tests/test.sh --offline` | Local audio, sleep timer, resume, queue recovery, schedule parsing, favourites and pagination without BBC requests or FFmpeg |
 | `bash Tests/test.sh` | Series rules, live rewind, playback and two short temporary recordings |
 | `bash Tests/demand.sh` | Favourite selection, refresh, search, pagination, playback and seeking |
