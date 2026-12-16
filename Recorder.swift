@@ -8,17 +8,19 @@ enum Recorder {
     static func failure(_ text:String) -> NSError {
         NSError(domain:"Relay",code:1,userInfo:[NSLocalizedDescriptionKey:text])
     }
-    static func playlist(_ url: URL) async throws -> [String] {
+    static func playlist(_ url:URL, send:(URLRequest) async throws -> (Data,URLResponse) = {
+        try await URLSession.shared.data(for:$0)
+    }) async throws -> [String] {
+        let request = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData)
         for attempt in 0..<3 {
-            do {
-                let (data,response) = try await URLSession.shared.data(for:URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData))
-                let lines = String(decoding:data,as:UTF8.self).components(separatedBy:.newlines)
-                if (response as? HTTPURLResponse)?.statusCode == 200,
-                   lines.contains(where:{ $0.hasPrefix("#EXT-X-PROGRAM-DATE-TIME:") }) { return lines }
-            } catch {
-                if attempt == 2 { throw error }
-            }
-            try await Task.sleep(for:.seconds(2))
+            let (data,response) = try await BBC.data(for:request,send:send)
+            try Task.checkCancellation()
+            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            if http.statusCode == 403 { throw failure("The BBC denied access to this recording stream.") }
+            guard http.statusCode == 200 else { break }
+            let lines = String(decoding:data,as:UTF8.self).components(separatedBy:.newlines)
+            if lines.contains(where:{ $0.hasPrefix("#EXT-X-PROGRAM-DATE-TIME:") }) { return lines }
+            if attempt < 2 { try await Task.sleep(for:.seconds(2)) }
         }
         throw failure("BBC rewind playlist unavailable. Please try again.")
     }

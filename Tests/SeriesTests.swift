@@ -20,6 +20,28 @@ actor ScheduleProbe {
         precondition(Radio.liveDelay(length:3600,position:3570) == "0:30 behind live")
         precondition(Radio.liveDelay(length:7200,position:30) == "1:59:30 behind live")
         let playlist = ["#EXTINF:4,", "#EXTINF:8,", "#EXTINF:6,"]
+        let stream = Station.all[0].url
+        for status in [403,503] {
+            var attempts = 0
+            do {
+                let lines = try await Recorder.playlist(stream) { _ in
+                    attempts += 1
+                    let response = HTTPURLResponse(url:stream,statusCode:attempts == 1 ? status : 200,
+                                                   httpVersion:nil,headerFields:nil)!
+                    return (Data("#EXT-X-PROGRAM-DATE-TIME:2026-04-30T10:00:00Z".utf8),response)
+                }
+                precondition(status == 503 && attempts == 2 && lines.count == 1)
+            } catch {
+                precondition(status == 403 && attempts == 1 && error.localizedDescription.contains("denied"))
+            }
+        }
+        let stopped = Task {
+            try await Recorder.playlist(stream) { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw URLError(.timedOut)
+            }
+        }
+        do { _ = try await stopped.value; preconditionFailure() } catch is CancellationError {}
         let middle = try Recorder.startPoint(playlist,offset:10)
         precondition(middle.index == -2 && middle.skip == 6)
         let boundary = try Recorder.startPoint(playlist,offset:12)
