@@ -7,14 +7,21 @@ import Foundation
         let suite = "RelaySmoke." + UUID().uuidString
         defer { UserDefaults.standard.removePersistentDomain(forName:suite) }
         let r = Radio(preferences:UserDefaults(suiteName:suite)!)
+        var failures = [String]()
         for station in Station.all {
             do {
                 let shows = try await Show.schedule(station,day:Date())
                 print(station.name,shows.count)
-            } catch { print(station.name,error) }
+            } catch {
+                failures.append(station.name)
+                print(station.name,error.localizedDescription)
+            }
         }
         await r.load()
-        guard let current = r.current else { print("missing schedule"); return }
+        guard let current = r.current else {
+            print("Missing current schedule for",r.station.name)
+            exit(1)
+        }
         print(current.title,r.recent.count,r.future.count,current.image as Any)
         r.player.isMuted = true
         let date = Date().addingTimeInterval(-3600)
@@ -24,6 +31,10 @@ import Foundation
             r.tick()
         }
         print("Replay",r.length,r.position,r.clock.timeIntervalSince(date),r.player.rate)
+        guard r.player.rate > 0, r.length > 3600, abs(r.clock.timeIntervalSince(date)) < 30 else {
+            print("Rewind failed",r.message ?? "check the live clock and seekable range")
+            exit(1)
+        }
         let test = Show(pid:UUID().uuidString,service_id:r.station.id,start:date,end:date.addingTimeInterval(12),programme:current.programme)
         try await Recorder.save(test)
         defer { try? FileManager.default.removeItem(at:test.file) }
@@ -48,5 +59,9 @@ import Foundation
         precondition(r.files.contains { $0.standardizedFileURL == job.file.standardizedFileURL })
         precondition(r.subscriptions.first?.copies.first?.url == job.file)
         r.subscriptions = []
+        if !failures.isEmpty {
+            print("Missing station guides",failures.joined(separator:", "))
+            exit(1)
+        }
     }
 }
