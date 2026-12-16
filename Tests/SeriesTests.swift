@@ -193,6 +193,15 @@ actor ScheduleProbe {
         precondition(radio.volume == 0.05 && !radio.player.isMuted)
         radio.volume = 0.25
         radio.toggleMute()
+        let mutedRestart = Radio(preferences:prefs)
+        precondition(mutedRestart.muted && mutedRestart.player.isMuted && mutedRestart.volume == 0.25)
+        mutedRestart.toggleMute()
+        precondition(!mutedRestart.player.isMuted && mutedRestart.volume == 0.25)
+        mutedRestart.toggleMute()
+        mutedRestart.volume = 0.3
+        precondition(!Radio(preferences:prefs).muted)
+        radio.volume = 0.25
+        radio.toggleMute()
         precondition(radio.player.isMuted && radio.player.volume == 0.25)
         radio.toggleMute()
         precondition(!radio.player.isMuted && radio.player.volume == 0.25)

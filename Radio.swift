@@ -316,14 +316,18 @@ extension Show.Programme {
         player.defaultRate = value
         if player.rate != 0 { player.rate = value }
     }
-    @Published private(set) var muted = false
+    @Published private(set) var muted = false {
+        didSet {
+            player.isMuted = muted
+            if muted != oldValue { preferences.set(muted,forKey:"relayMuted") }
+        }
+    }
     @Published var volume: Double = 1 {
         didSet {
             player.volume = Float(volume)
             preferences.set(volume,forKey:"relayVolume")
             if volume == 0 && oldValue > 0 { preferences.set(oldValue,forKey:"audibleVolume") }
             muted = volume == 0
-            player.isMuted = muted
         }
     }
     func adjustVolume(up:Bool) {
@@ -337,7 +341,6 @@ extension Show.Programme {
             return
         }
         muted.toggle()
-        player.isMuted = muted
     }
     var pending: Date?
     @Published var wantsPlay = false
@@ -422,9 +425,9 @@ extension Show.Programme {
         if let saved = preferences.object(forKey:"relayVolume") as? Double {
             _volume = Published(initialValue:min(1,max(0,saved)))
             player.volume = Float(volume)
-            muted = volume == 0
-            player.isMuted = muted
         }
+        muted = volume == 0 || preferences.bool(forKey:"relayMuted")
+        player.isMuted = muted
         // Playback continues when the main window is closed.
         if automaticUpdates {
             terminationObserver = NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)
