@@ -88,8 +88,10 @@ struct Home: View {
             if let day = r.missingPlaybackDay { await r.loadPlaybackDay(day.station,date:day.day) }
         }
         .task(id:r.station) {
+            var firstVisit = true
             while !Task.isCancelled {
-                await r.load()
+                await r.load(preferCache:firstVisit)
+                firstVisit = false
                 try? await Task.sleep(for:.seconds(600))
             }
         }

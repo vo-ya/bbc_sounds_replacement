@@ -481,16 +481,24 @@ extension Show.Programme {
         }.map(\.key)
     }
     private var guideRequest = UUID()
-    func load(fetch:@escaping @Sendable (Station,Date) async throws -> [Show] = {
+    private var guideCache = [Station:(updated:Date,day:Date,shows:[Show])]()
+    func load(preferCache:Bool = false,fetch:@escaping @Sendable (Station,Date) async throws -> [Show] = {
         try await Show.schedule($0,day:$1)
     }) async {
         let request = UUID()
         guideRequest = request
         let requested = station
-        loading = true
+        let instant = Date()
+        let days = Show.scheduleDays(around:instant)
         scheduleNotice = nil
+        if preferCache, let entry = guideCache[requested], entry.day == days[0],
+           (0..<120).contains(instant.timeIntervalSince(entry.updated)) {
+            shows = entry.shows
+            loading = false
+            return
+        }
+        loading = true
         defer { if guideRequest == request { loading = false } }
-        let days = Show.scheduleDays(around:Date())
         var calendar = Calendar(identifier:.gregorian)
         calendar.timeZone = TimeZone(identifier:"Europe/London")!
         var cached = Dictionary(grouping:shows.filter { $0.service_id == requested.id }) {
@@ -512,7 +520,13 @@ extension Show.Programme {
                     .values.sorted { $0.start < $1.start }
             }
         }
-        if failed && guideRequest == request && requested == station && !Task.isCancelled {
+        guard guideRequest == request, requested == station, !Task.isCancelled else { return }
+        if !failed && !shows.isEmpty {
+            guideCache[requested] = (instant,days[0],shows)
+        } else {
+            guideCache[requested] = nil
+        }
+        if failed {
             scheduleNotice = shows.isEmpty ? "Schedule unavailable. You can still listen live."
                 : "Some listings couldn’t be updated."
         }
