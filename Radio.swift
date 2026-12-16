@@ -85,7 +85,7 @@ struct Show: Codable, Identifiable {
         format.timeZone = TimeZone(identifier:"Europe/London")
         format.dateFormat = "yyyy-MM-dd"
         let url = URL(string:"https://rms.api.bbc.co.uk/v2/broadcasts?service=\(station.id)&date=\(format.string(from:day))&limit=100")!
-        let (data,response) = try await URLSession.shared.data(from:url)
+        let (data,response) = try await BBC.data(for:URLRequest(url:url))
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try decodeSchedule(data,station:station)
     }

@@ -38,6 +38,21 @@ struct Listing: Codable, Identifiable {
 }
 
 enum BBC {
+    static func data(for request:URLRequest, send:(URLRequest) async throws -> (Data,URLResponse) = {
+        try await URLSession.shared.data(for:$0)
+    }) async throws -> (Data,URLResponse) {
+        try Task.checkCancellation()
+        do {
+            let result = try await send(request)
+            guard let http = result.1 as? HTTPURLResponse, [408,500,502,503,504].contains(http.statusCode),
+                  http.value(forHTTPHeaderField:"Retry-After") == nil else { return result }
+        } catch let error as URLError where [.networkConnectionLost,.timedOut,.cannotConnectToHost].contains(error.code) {
+            // Retry this read once, unless the listener has moved on.
+        }
+        try await Task.sleep(for:.milliseconds(350))
+        return try await send(request)
+    }
+
     struct Channel:Codable,Identifiable { let id, short_title:String }
     struct Directory:Decodable {
         let data:[Channel]
@@ -100,7 +115,7 @@ enum BBC {
     }
     static func fetch<T:Decodable>(_ url:URL, reload:Bool = false) async throws -> T {
         let request = URLRequest(url:url,cachePolicy:reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy)
-        let (body,response) = try await URLSession.shared.data(for:request)
+        let (body,response) = try await data(for:request)
         if (response as? HTTPURLResponse)?.statusCode == 403,
            let reason = try? JSONDecoder().decode([String:String].self,from:body), reason["result"] == "geolocation" {
             throw NSError(domain:"Relay",code:3,userInfo:[NSLocalizedDescriptionKey:"The BBC restricts this episode in your region."])

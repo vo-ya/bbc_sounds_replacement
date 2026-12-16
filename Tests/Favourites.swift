@@ -50,6 +50,25 @@ actor SampleLoader {
         do { _ = try BBC.audioURL(empty); preconditionFailure() }
         catch { precondition((error as NSError).code == 2) }
         let source = SampleLoader()
+        let request = URLRequest(url:URL(string:"https://example.org/fixture")!)
+        for (code,expected) in [(0,2),(503,2),(403,1),(429,1),(504,1)] {
+            var attempts = 0
+            let (_,response) = try await BBC.data(for:request) { input in
+                attempts += 1
+                precondition(input.url == request.url)
+                if code == 0 && attempts == 1 { throw URLError(.networkConnectionLost) }
+                return (Data(),HTTPURLResponse(url:input.url!,statusCode:attempts == 1 ? code : 200,
+                    httpVersion:nil,headerFields:code == 504 ? ["Retry-After":"5"] : nil)!)
+            }
+            precondition(attempts == expected && (response as? HTTPURLResponse)?.statusCode == (expected == 2 ? 200 : code))
+        }
+        let cancelled = Task {
+            try await BBC.data(for:request) { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw URLError(.networkConnectionLost)
+            }
+        }
+        do { _ = try await cancelled.value; preconditionFailure() } catch is CancellationError { }
         let stations = ["scotland","one","two","three","four","five","six"].map { BBC.Channel(id:$0,short_title:$0) }
         let original = Catalogue(defaults:defaults,loadStation:{ try await source.load($0) })
         await original.fetchFavourites()
