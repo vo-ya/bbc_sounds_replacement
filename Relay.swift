@@ -270,7 +270,12 @@ struct Home: View {
                         let name = file.deletingPathExtension().lastPathComponent
                         HStack {
                             Button { r.play(file:file) } label:{
-                                Label(name,systemImage:"play.circle.fill").font(.headline)
+                                Label {
+                                    VStack(alignment:.leading,spacing:4) {
+                                        Text(name).font(.headline)
+                                        if let detail = r.fileDetails[file] { Text(detail).foregroundStyle(.secondary) }
+                                    }
+                                } icon: { Image(systemName:"play.circle.fill") }
                             }
                             Spacer()
                             if let position = r.resumePosition(.file(file)) {

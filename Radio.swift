@@ -359,16 +359,22 @@ extension Show.Programme {
             return try? JSONDecoder().decode(type,from:bytes)
         }
     }
-    func refresh() {
-        files = Self.recordings(in:Self.folder)
-    }
-    static func recordings(in folder:URL) -> [URL] {
-        let keys: Set<URLResourceKey> = [.isRegularFileKey,.fileSizeKey]
+    private(set) var fileDetails = [URL:String]()
+    func refresh(in folder:URL = Radio.folder) {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey,.fileSizeKey,.contentModificationDateKey]
         let entries = try? FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
-        return (entries ?? []).filter {
-            guard $0.pathExtension.lowercased() == "m4a", let file = try? $0.resourceValues(forKeys:keys) else { return false }
-            return file.isRegularFile == true && (file.fileSize ?? 0) > 0
-        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        fileDetails.removeAll()
+        var dates = [URL:Date]()
+        for url in entries ?? [] where url.pathExtension.lowercased() == "m4a" {
+            guard let file = try? url.resourceValues(forKeys:keys), file.isRegularFile == true,
+                  let size = file.fileSize, size > 0 else { continue }
+            dates[url] = file.contentModificationDate ?? .distantPast
+            let date = file.contentModificationDate.map { $0.formatted() + " · " } ?? ""
+            fileDetails[url] = date + ByteCountFormatter.string(fromByteCount:Int64(size),countStyle:.file)
+        }
+        files = dates.sorted {
+            $0.value == $1.value ? $0.key.lastPathComponent < $1.key.lastPathComponent : $0.value > $1.value
+        }.map(\.key)
     }
     private var guideRequest = UUID()
     func load(fetch:@escaping @Sendable (Station,Date) async throws -> [Show] = {

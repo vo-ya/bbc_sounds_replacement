@@ -488,7 +488,12 @@ actor ScheduleProbe {
         for name in ["News.M4A","Archive.m4a",".partial.m4a","notes.txt"] {
             try Data([1]).write(to:folder.appendingPathComponent(name))
         }
-        precondition(Radio.recordings(in:folder).map(\.lastPathComponent) == ["Archive.m4a","News.M4A"])
+        let news = folder.appendingPathComponent("News.M4A")
+        try FileManager.default.setAttributes([.modificationDate:Date().addingTimeInterval(60)],ofItemAtPath:news.path)
+        radio.refresh(in:folder)
+        radio.recordingQuery = "e"
+        precondition(radio.matchingFiles.map(\.lastPathComponent) == ["News.M4A","Archive.m4a"])
+        precondition(radio.fileDetails[radio.matchingFiles[0]]?.contains(" · ") == true)
         precondition(Show.recordingName(title:"News",pid:"abc") == "News - abc.m4a")
         for title in [".Hidden","A/B:C",String(repeating:"🎶",count:70)] {
             let filename = Show.recordingName(title:title,pid:"broadcast")
