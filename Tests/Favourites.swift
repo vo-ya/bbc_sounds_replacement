@@ -169,6 +169,20 @@ actor SampleLoader {
         }
         await library.request?.value
         precondition(library.episodes.count == 2 && library.error == nil)
+        library.apply(.init(total:2,data:[item]),more:false)
+        var response: CheckedContinuation<BBC.Page,Never>?
+        library.load(more:true) { _,_ in await withCheckedContinuation { response = $0 } }
+        let pending = library.request
+        for _ in 0..<100 where response == nil { try await Task.sleep(for:.milliseconds(10)) }
+        precondition(response != nil)
+        library.cancelLoad()
+        response?.resume(returning:.init(total:2,data:[more]))
+        await pending?.value
+        precondition(!library.busy && library.canLoadMore && library.nextOffset == 1 && library.episodes.count == 1)
+        browsing.query = "Slow"
+        browsing.search()
+        browsing.cancelLoad()
+        precondition(!browsing.busy && browsing.section == browsing.home)
         await library.refreshShows { _ in BBC.Page(total:1,data:[item]) }
         precondition(library.latest["show"]?.id == item.id)
         await library.refreshShows { _ in throw URLError(.timedOut) }

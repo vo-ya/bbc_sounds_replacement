@@ -33,7 +33,12 @@ extension Home {
                 }.fixedSize().disabled(catalogue.networks.isEmpty)
                 .task { await catalogue.directory() }
                 if catalogue.section == .results {
-                Button { catalogue.load() } label: { Image(systemName:"arrow.clockwise") }.help("Refresh catalogue")
+                    if catalogue.busy {
+                        Button("Cancel") { catalogue.cancelLoad() }.foregroundStyle(orange)
+                    } else {
+                        Button { catalogue.load() } label: { Image(systemName:"arrow.clockwise") }
+                            .help("Refresh catalogue").accessibilityLabel("Refresh catalogue")
+                    }
                 }
             }
             Divider()

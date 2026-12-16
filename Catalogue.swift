@@ -312,7 +312,15 @@ enum BBC {
 
     func search() {
         searchTerm = query.trimmingCharacters(in:.whitespacesAndNewlines)
-        if searchTerm.isEmpty { section = home } else { open(nil) }
+        if searchTerm.isEmpty { cancelLoad(); section = home } else { open(nil) }
+    }
+    func cancelLoad() {
+        request?.cancel()
+        request = nil
+        busy = false
+        if episodes.isEmpty && series.isEmpty {
+            if canReturn { backToResults() } else { section = home }
+        }
     }
     func backToResults() {
         guard let previousResults else { return }
