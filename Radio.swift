@@ -306,8 +306,13 @@ extension Show.Programme {
         }
     }
     func refresh() {
-        files = ((try? FileManager.default.contentsOfDirectory(at:Self.folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles)) ?? [])
-            .filter { $0.pathExtension == "m4a" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        files = Self.recordings(in:Self.folder)
+    }
+    static func recordings(in folder:URL) -> [URL] {
+        let entries = try? FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.isRegularFileKey],options:.skipsHiddenFiles)
+        return (entries ?? []).filter {
+            $0.pathExtension.lowercased() == "m4a" && (try? $0.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile) == true
+        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
     private var guideRequest = UUID()
     func load(fetch:@escaping @Sendable (Station,Date) async throws -> [Show] = {

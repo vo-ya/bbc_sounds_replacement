@@ -384,6 +384,11 @@ actor ScheduleProbe {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:folder) }
+        try FileManager.default.createDirectory(at:folder.appendingPathComponent("Folder.m4a"),withIntermediateDirectories:false)
+        for name in ["News.M4A","Archive.m4a",".partial.m4a","notes.txt"] {
+            try Data().write(to:folder.appendingPathComponent(name))
+        }
+        precondition(Radio.recordings(in:folder).map(\.lastPathComponent) == ["Archive.m4a","News.M4A"])
         precondition(Show.recordingName(title:"News",pid:"abc") == "News - abc.m4a")
         for title in [".Hidden","A/B:C",String(repeating:"🎶",count:70)] {
             let filename = Show.recordingName(title:title,pid:"broadcast")
