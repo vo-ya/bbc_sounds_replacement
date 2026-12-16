@@ -160,6 +160,9 @@ struct Home: View {
                         if let show = r.current, r.recent.contains(where:{$0.id == show.id}) {
                             Button { r.play(r.station,from:show.start) } label:{ Label("From start",systemImage:"arrow.counterclockwise") }
                         }
+                        if let show = r.current, let id = show.containerID {
+                            followButton(id,show.title)
+                        }
                     }.font(.headline)
                 }.padding(24)
             }.frame(height:226).clipShape(RoundedRectangle(cornerRadius:14))
