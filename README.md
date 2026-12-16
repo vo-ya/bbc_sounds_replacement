@@ -33,7 +33,7 @@ See the [Windows guide](Windows/README.md) for playback controls, testing and bu
 
 You’ll need macOS 14 or later. If you don’t have Apple’s Command Line Tools, open Terminal, run `xcode-select --install` and wait for installation to finish.
 
-1. [Download the source ZIP](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/codex/windows-preview.zip) and double-click it in Finder to extract it.
+1. [Download the source ZIP](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/main.zip) and double-click it in Finder to extract it.
 2. Open Terminal, type `cd` followed by a space, drag the extracted folder containing `build.sh` into Terminal and press Return.
 3. Run these commands to build and open Relay.
 
