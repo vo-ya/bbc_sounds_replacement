@@ -24,7 +24,7 @@ import AVFoundation
     @StateObject var mini = MiniPlayerPanel()
     var body: some Scene {
         Window("Relay",id:"radio") {
-            Home(r:radio,catalogue:catalogue).preferredColorScheme(.dark)
+            Home(r:radio,catalogue:catalogue,mini:mini).preferredColorScheme(.dark)
                 .frame(minWidth:880,minHeight:620)
                 .onAppear {
                     delegate.radio = radio
@@ -92,6 +92,8 @@ struct ResumeMenu: View {
 struct Home: View {
     @ObservedObject var r: Radio
     @ObservedObject var catalogue: Catalogue
+    @ObservedObject var mini: MiniPlayerPanel
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("recordingNotice") var accepted = false
     var body: some View {
         VStack(spacing:0) {
@@ -167,6 +169,12 @@ struct Home: View {
                         .accessibilityAction(named:Text(action)) { r.togglePin(s) }
                     }
                 }
+            }
+            Button {
+                mini.toggle(r:r,catalogue:catalogue) { openWindow(id:"radio") }
+            } label: {
+                Label(mini.panel == nil ? "Mini player" : "Close mini player",systemImage:"pip")
+                    .foregroundStyle(mini.panel == nil ? .white : orange)
             }
             SleepMenu(r:r)
             Link("BBC station directory ↗",destination:URL(string:"https://help.bbc.com/hc/en-us/articles/42652680528659-Update-on-access-to-BBC-Sounds-outside-the-UK")!).font(.caption)

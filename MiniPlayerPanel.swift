@@ -35,9 +35,11 @@ import SwiftUI
         window.contentView = view
         window.delegate = self
         window.center()
-        window.setFrameAutosaveName("RelayMiniPlayer")
         panel = window
+#if !RELAY_TESTS
+        window.setFrameAutosaveName("RelayMiniPlayer")
         window.orderFrontRegardless()
+#endif
     }
 
     func windowWillClose(_ notification:Notification) {

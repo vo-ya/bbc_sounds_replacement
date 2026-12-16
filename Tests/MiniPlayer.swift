@@ -43,6 +43,12 @@ import AVFoundation
         }
         precondition(view.frame.height > idle && view.fittingSize == view.frame.size)
         precondition(screen.contains(window.frame))
+        let source = radio.player.currentItem
+        let home = Home(r:radio,catalogue:menu.catalogue,mini:mini)
+        home.mini.toggle(r:radio,catalogue:home.catalogue) {}
+        precondition(menu.mini.panel != nil && menu.mini.panel === home.mini.panel)
+        menu.mini.toggle(r:radio,catalogue:menu.catalogue) {}
+        precondition(home.mini.panel == nil && radio.player.currentItem === source)
         print("Mini player fits at screen edge",idle,view.frame.height)
     }
 }

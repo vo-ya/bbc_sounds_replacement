@@ -44,7 +44,7 @@ open Relay.app
 
 The build creates a locally signed `Relay.app` for your Mac’s architecture. You can drag it into Applications. For recording, install FFmpeg with [Homebrew](https://brew.sh/) using `brew install ffmpeg`. Playback works without FFmpeg.
 
-Click the waveform in the macOS menu bar to open the [mini player](#menu-bar-mini-player).
+Choose **Mini player** in the sidebar to open a floating window, or click the waveform in the macOS menu bar for the [mini player](#menu-bar-mini-player).
 
 ## Features
 
