@@ -74,6 +74,8 @@ Choose a station in the sidebar and press **Listen live**. To catch the beginnin
 - **Find a show** matches words in any order across the programme title and episode subtitle. You can leave out accents.
 - **Go Live** returns to the current broadcast after rewinding. The timeline shows the delay when you’re at least 30 seconds behind. Use the timeline or the 30-second buttons to move through the stream.
 
+Use the Mac **Go** menu or press **⌘1** for the live guide, **⌘2** for On Demand or **⌘3** for Recordings. Browsing keeps the current audio playing.
+
 With Relay active, open **Playback** in the Mac menu bar or use **⌥⌘P** to play or pause, **⌥⌘←** and **⌥⌘→** to skip 30 seconds, and **⌥⌘L** to return to live radio. Use **⌥⌘↑** and **⌥⌘↓** to adjust Relay’s volume and **⌥⌘U** to mute or unmute.
 
 ## Menu bar mini player

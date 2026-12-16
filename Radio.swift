@@ -180,6 +180,10 @@ extension Show.Programme {
         }
     }
     @Published var library = false
+    func openGuide() {
+        library = false
+        onDemand = false
+    }
     func openOnDemand() {
         library = false
         onDemand = true

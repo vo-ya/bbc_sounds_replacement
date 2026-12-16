@@ -46,7 +46,19 @@ import AVFoundation
 
 struct PlaybackCommands: Commands {
     @ObservedObject var r: Radio
+    @Environment(\.openWindow) private var openWindow
+
+    private func navigate(_ action:() -> Void) {
+        openWindow(id:"radio")
+        action()
+        NSApp.activate(ignoringOtherApps:true)
+    }
     var body: some Commands {
+        CommandMenu("Go") {
+            Button("Live Guide") { navigate { r.openGuide() } }.keyboardShortcut("1")
+            Button("On Demand") { navigate { r.openOnDemand() } }.keyboardShortcut("2")
+            Button("Recordings") { navigate { r.openRecordings() } }.keyboardShortcut("3")
+        }
         CommandMenu("Playback") {
             Button(r.transportLabel) { r.playOrPause() }
                 .keyboardShortcut("p",modifiers:[.command,.option])
@@ -150,8 +162,7 @@ struct Home: View {
                                 r.upcoming = false
                                 r.query = ""
                             } else { r.station = s }
-                            r.library = false
-                            r.onDemand = false
+                            r.openGuide()
                         } label:{
                             HStack {
                                 Text(s.badge).font(.system(size:14,weight:.black)).foregroundStyle(.black)

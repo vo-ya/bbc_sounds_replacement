@@ -55,6 +55,12 @@ import AVFoundation
         radio.openRecordings()
         radio.openOnDemand()
         precondition(radio.onDemand && !radio.library)
+        radio.openGuide()
+        precondition(!radio.onDemand && !radio.library && radio.player.currentItem === source)
+        radio.openRecordings()
+        precondition(radio.library && radio.player.currentItem === source)
+        radio.openOnDemand()
+        precondition(radio.onDemand && !radio.library && radio.player.currentItem === source)
         precondition(browse.section == .results && browse.selection?.0 == "show")
         precondition(browse.nextOffset == 2 && browse.matchingEpisodes.first?.id == "two" && !browse.busy)
         home.mini.toggle(r:radio,catalogue:home.catalogue) {}
