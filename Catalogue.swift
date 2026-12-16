@@ -29,6 +29,11 @@ struct Listing: Codable, Identifiable {
     let duration, release, availability: Label?
     let synopses: Summary?
     var title: String { titles.secondary ?? titles.primary }
+    func matches(_ filter:String) -> Bool {
+        filter.split(whereSeparator:\.isWhitespace).allSatisfy { term in
+            titles.primary.localizedStandardContains(term) || title.localizedStandardContains(term)
+        }
+    }
     var image: URL? {
         guard let image_url, let url = URL(string:image_url.replacingOccurrences(of:"{recipe}",with:"320x180")),
               url.scheme == "https", url.host != nil else { return nil }
@@ -274,7 +279,14 @@ enum BBC {
     private var refreshID = UUID()
     @Published var networks = [BBC.Channel]()
     @Published var query = ""
-    @Published var selection: (String,String)?
+    @Published var selection: (String,String)? {
+        didSet { if oldValue?.0 != selection?.0 { episodeFilter = "" } }
+    }
+    @Published var episodeFilter = ""
+    var matchingEpisodes: [Listing] {
+        guard selection != nil, !episodeFilter.isEmpty else { return episodes }
+        return episodes.filter { $0.matches(episodeFilter) }
+    }
     @Published var series = [Listing]()
     @Published var episodes = [Listing]()
     @Published var total = 0

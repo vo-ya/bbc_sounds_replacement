@@ -221,6 +221,12 @@ actor SampleLoader {
         await restored.request?.value
         precondition(restored.feeds["scotland"]?.data.first?.id == item.id && restored.failed.contains("scotland"))
         library.apply(.init(total:4,data:[item]),more:false)
+        library.episodeFilter = " missing "
+        precondition(library.matchingEpisodes.isEmpty && library.canLoadMore)
+        library.episodeFilter = "SERIES test"
+        precondition(library.matchingEpisodes.first?.id == item.id)
+        library.selection = ("other","Other")
+        precondition(library.episodeFilter.isEmpty)
         library.apply(.init(total:4,data:[item,more]),more:true)
         precondition(library.nextOffset == 3 && library.episodes.map(\.id) == ["episode","second"])
         precondition(library.canLoadMore)

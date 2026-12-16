@@ -104,7 +104,8 @@ extension Home {
     }
 
     var catalogueResults: some View {
-            ScrollView {
+            let visible = catalogue.matchingEpisodes
+            return ScrollView {
                 LazyVStack(alignment:.leading,spacing:14) {
                     if !catalogue.series.isEmpty {
                         Text("Shows").font(.title2.bold())
@@ -136,10 +137,23 @@ extension Home {
                         }
                     }
                     if !catalogue.episodes.isEmpty {
-                        Text(catalogue.selection == nil ? "Matching episodes" : "\(catalogue.total) listed · Playback depends on availability in your region")
-                            .foregroundStyle(.secondary)
+                        if catalogue.selection != nil {
+                            HStack {
+                                Text("\(catalogue.episodes.count) of \(catalogue.total) loaded · Availability varies by region").foregroundStyle(.secondary)
+                                Spacer()
+                                TextField("Filter loaded episodes",text:$catalogue.episodeFilter)
+                                    .textFieldStyle(.roundedBorder).frame(width:200)
+                                if !catalogue.episodeFilter.isEmpty {
+                                    Button { catalogue.episodeFilter = "" } label: { Image(systemName:"xmark.circle.fill") }
+                                        .accessibilityLabel("Clear episode filter")
+                                }
+                            }
+                            if visible.isEmpty {
+                                Text("No matches in the loaded episodes.").foregroundStyle(.secondary)
+                            }
+                        } else { Text("Matching episodes").foregroundStyle(.secondary) }
                     }
-                    ForEach(catalogue.episodes) { item in
+                    ForEach(visible) { item in
                         episodeRow(item,container:catalogue.selection?.0)
                         Divider()
                     }

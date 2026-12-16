@@ -114,7 +114,7 @@ Search for a show and press **Follow** beside its title. Relay opens **Following
 
 ![Latest episodes from three followed shows](docs/screenshots/following.png)
 
-Browse **Stations** or enter a show name and press Return. Select a show for its episode list. **Load more episodes** retrieves the next page. Click an episode to play or pause it and use the timeline or 30-second controls to seek.
+Browse **Stations** or enter a show name and press Return. Select a show for its episode list. **Filter loaded episodes** searches the show and episode titles on the pages already open. **Load more episodes** retrieves the next page and keeps the filter. Click an episode to play or pause it and use the timeline or 30-second controls to seek.
 
 ![Four episodes of Radio 1’s Chillest Show with Sian Eleri, with BICEP Chill Mix playing](docs/screenshots/episodes.png)
 
