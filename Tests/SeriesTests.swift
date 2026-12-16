@@ -129,6 +129,17 @@ import AVFoundation
         await radio.load { _,_ in throw URLError(.notConnectedToInternet) }
         precondition(radio.shows.count == 2)
         var sub = Subscription(id:first.seriesID,title:first.title,service:first.service_id,since:now,limit:7)
+        var rescheduled = sub
+        let moved = airing("new","a",1800)
+        let otherDay = airing("tomorrow","d",86400)
+        let replacement = Show(pid:"replacement",service_id:first.service_id,start:now,end:second.end,
+            programme:.init(id:"unrelated",ancestors:nil,titles:.init(primary:"Other",secondary:nil),
+                            images:nil,synopses:nil))
+        rescheduled.pending = [first,second,otherDay]
+        rescheduled.update([replacement,moved],manual:[],active:[second.id],now:now)
+        precondition(rescheduled.pending.map(\.pid) == ["2","new","tomorrow"], "Record the new slot, keep active and unconfirmed jobs")
+        rescheduled.update([airing("local","a",1800,"bbc_6music")],manual:[],active:[second.id],now:now)
+        precondition(rescheduled.pending.map(\.pid) == ["2","new","tomorrow"])
         radio.jobs = [first,first,airing("bad","a",30,"unknown")]
         let stored = String(decoding:prefs.data(forKey:"queue")!,as:UTF8.self)
         prefs.set(Data(("[null,{}," + stored.dropFirst()).utf8),forKey:"queue")

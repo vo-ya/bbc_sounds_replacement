@@ -39,11 +39,16 @@ struct Subscription: Identifiable, Codable {
         var reserved = seen.union(manual.filter { $0.seriesID == id }.map(\.episodeID))
         var selected = pending.filter { active.contains($0.id) }
         reserved.formUnion(selected.map(\.episodeID))
-        let fresh = Set(listings.map(\.id))
-        let old = pending.filter { !fresh.contains($0.id) }
+        // A changed broadcast ID can leave a stale slot ahead of the rescheduled
+        // episode. Only discard it if the refreshed guide accounts for that slot.
+        let old = pending.filter { job in
+            !listings.contains { row in
+                row.id == job.id || (row.service_id == job.service_id && row.start <= job.start && job.start < row.end)
+            }
+        }
         for show in (old + listings).sorted(by: { $0.start < $1.start })
         where show.seriesID == id && show.start >= since && show.start > now.addingTimeInterval(-21480)
-            && !skipped.contains(show.id) && !reserved.contains(show.episodeID) {
+            && !active.contains(show.id) && !skipped.contains(show.id) && !reserved.contains(show.episodeID) {
             selected.append(show)
             reserved.insert(show.episodeID)
         }
