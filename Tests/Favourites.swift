@@ -102,6 +102,15 @@ actor SampleLoader {
                  {"id":"playable_search","data":\#(mixed)}]}
         """#.utf8))
         precondition(hits.series.map(\.id) == ["one"] && hits.episodes.map(\.id) == ["one"])
+        let mixedSearch = try JSONDecoder().decode(BBC.Results.self,from:Data(#"""
+        {"data":[null,{"id":"other","data":{"text":"News"}},{"id":"container_search","data":\#(mixed)},
+         {"id":"playable_search","data":[]}]}
+        """#.utf8))
+        precondition(mixedSearch.series.count == 1 && mixedSearch.episodes.isEmpty)
+        let brokenSearch = Data(#"{"data":[{"id":"playable_search","data":[{}]}]}"#.utf8)
+        precondition((try? JSONDecoder().decode(BBC.Results.self,from:brokenSearch)) == nil)
+        let noMatches = try JSONDecoder().decode(BBC.Results.self,from:Data(#"{"data":[{"id":"search_empty"},{"id":"music_categories","data":[{}]}]}"#.utf8))
+        precondition(noMatches.series.isEmpty && noMatches.episodes.isEmpty)
         var queries = [String]()
         let browsing = Catalogue(defaults:defaults,findShows:{ term in
             queries.append(term)

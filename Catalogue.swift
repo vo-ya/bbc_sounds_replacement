@@ -81,13 +81,22 @@ enum BBC {
         }
     }
     struct Results: Decodable {
-        private struct Module: Decodable {
-            let id: String
-            let data: Rows?
+        let series, episodes: [Listing]
+        init(from decoder:Decoder) throws {
+            struct Module: Decodable { let id:String; let data:Rows? }
+            struct Response: Decodable { let data:[DecodedRow<Module>] }
+            let rows = try Response(from:decoder).data
+            let modules = rows.compactMap(\.item)
+            let shows = modules.first { $0.id == "container_search" }?.data
+            let playables = modules.first { $0.id == "playable_search" }?.data
+            series = shows?.items ?? []
+            episodes = playables?.items ?? []
+            let empty = rows.isEmpty || modules.contains { $0.id == "search_empty" }
+                || shows?.count == 0 || playables?.count == 0
+            if !empty && series.isEmpty && episodes.isEmpty {
+                throw URLError(.cannotDecodeContentData)
+            }
         }
-        private let data: [Module]
-        var series: [Listing] { data.first { $0.id == "container_search" }?.data?.items ?? [] }
-        var episodes: [Listing] { data.first { $0.id == "playable_search" }?.data?.items ?? [] }
     }
     static func fetch<T:Decodable>(_ url:URL, reload:Bool = false) async throws -> T {
         let request = URLRequest(url:url,cachePolicy:reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy)
