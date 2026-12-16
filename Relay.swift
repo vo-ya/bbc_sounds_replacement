@@ -140,6 +140,7 @@ struct Home: View {
                     }
                 }
             }
+            SleepMenu(r:r)
             Link("BBC station directory ↗",destination:URL(string:"https://help.bbc.com/hc/en-us/articles/42652680528659-Update-on-access-to-BBC-Sounds-outside-the-UK")!).font(.caption)
         }.padding(16).padding(.top,16).frame(width:215).background(Color(white:0.105))
     }

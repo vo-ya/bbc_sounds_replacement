@@ -30,6 +30,25 @@ struct PlaybackSpeedMenu: View {
     }
 }
 
+struct SleepMenu: View {
+    @ObservedObject var r: Radio
+    var compact = false
+    var body: some View {
+        let deadline = r.sleepDeadline.map(time)
+        Menu {
+            ForEach([15,30,60],id:\.self) { minutes in
+                Button("\(minutes) minutes") { r.setSleepTimer(minutes:minutes) }
+            }
+            if deadline != nil {
+                Button("Cancel timer") { r.setSleepTimer(minutes:nil) }
+            }
+        } label: {
+            Label(deadline.map { compact ? $0 : "Sleep at " + $0 } ?? (compact ? "Sleep" : "Sleep timer"),systemImage:"moon.fill")
+        }.menuStyle(.borderlessButton).fixedSize().help("Sleep timer")
+            .accessibilityLabel("Sleep timer").accessibilityValue(deadline ?? "Off")
+    }
+}
+
 struct RelayMenu: View {
     @ObservedObject var r: Radio
     @ObservedObject var catalogue: Catalogue
@@ -98,16 +117,7 @@ struct RelayMenu: View {
                     NSApp.activate(ignoringOtherApps:true)
                 } label: { Label("Show Relay",systemImage:"macwindow") }
                 Spacer()
-                Menu {
-                    ForEach([15,30,60],id:\.self) { minutes in
-                        Button("\(minutes) minutes") { r.setSleepTimer(minutes:minutes) }
-                    }
-                    if r.sleepDeadline != nil {
-                        Button("Cancel timer") { r.setSleepTimer(minutes:nil) }
-                    }
-                } label: {
-                    Label(r.sleepDeadline.map { time($0) } ?? "Sleep",systemImage:"moon.fill")
-                }.menuStyle(.borderlessButton).fixedSize().help("Sleep timer")
+                SleepMenu(r:r,compact:true)
                 Spacer()
                 Button("Quit Relay") { NSApp.terminate(nil) }.foregroundStyle(.secondary)
             }.font(.callout)
