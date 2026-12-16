@@ -31,6 +31,11 @@ import AVFoundation
         window.contentView = view
         window.delegate = mini
         let idle = view.frame.height
+        radio.active = ["one","two"]
+        let selected = radio.station
+        radio.openRecordings()
+        precondition(radio.library && radio.station == selected && radio.player.currentItem == nil)
+        radio.active = []
         radio.player.replaceCurrentItem(with:AVPlayerItem(asset:AVMutableComposition()))
         for _ in 0..<50 where view.frame.height <= idle {
             window.layoutIfNeeded()

@@ -134,7 +134,7 @@ struct Home: View {
                 Label("On demand",systemImage:"play.rectangle.fill")
                     .font(.headline).foregroundStyle(r.onDemand && !r.library ? orange : .white)
             }
-            Button { r.refresh(); r.library = true } label:{
+            Button { r.openRecordings() } label:{
                 Label("Recordings  \(r.queue.isEmpty ? "" : String(r.queue.count))",systemImage:"tray.full.fill")
                     .font(.headline).foregroundStyle(r.library ? orange : .white)
             }
@@ -447,7 +447,7 @@ extension Home {
         let subscribed = r.subscriptions.contains { $0.id == show.seriesID }
         return Menu {
             if subscribed {
-                Button("Manage in Recordings") { r.refresh(); r.library = true }
+                Button("Manage in Recordings") { r.openRecordings() }
             } else {
                 if !r.recorderAvailable { Text("Install FFmpeg before recording. See Recordings for setup.") }
                 Text("Record future episodes on " + show.station.name)

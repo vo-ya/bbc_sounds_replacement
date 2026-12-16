@@ -91,6 +91,11 @@ struct RelayMenu: View {
         return "Playing"
     }
 
+    private func showWindow() {
+        if let showMainWindow { showMainWindow() } else { openWindow(id:"radio") }
+        NSApp.activate(ignoringOtherApps:true)
+    }
+
     var body: some View {
         VStack(spacing:14) {
             artwork
@@ -116,10 +121,17 @@ struct RelayMenu: View {
             }.foregroundStyle(.secondary).controlSize(.small)
             Divider()
             HStack {
-                Button {
-                    if let showMainWindow { showMainWindow() } else { openWindow(id:"radio") }
-                    NSApp.activate(ignoringOtherApps:true)
-                } label: { Label("Show Relay",systemImage:"macwindow") }
+                if r.active.isEmpty {
+                    Button(action:showWindow) { Label("Show Relay",systemImage:"macwindow") }
+                } else {
+                    Button {
+                        r.openRecordings()
+                        showWindow()
+                    } label: {
+                        Label("Recording (\(r.active.count))",systemImage:"record.circle.fill")
+                            .foregroundStyle(orange)
+                    }.help("Show active recordings")
+                }
                 Spacer()
                 SleepMenu(r:r,compact:true)
                 Spacer()

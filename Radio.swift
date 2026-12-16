@@ -181,6 +181,10 @@ extension Show.Programme {
         }
     }
     @Published var library = false
+    func openRecordings() {
+        refresh()
+        library = true
+    }
     @Published var onDemand = false
     private var openedMainWindow = false
     func openMainWindow(_ catalogue:Catalogue) {
