@@ -462,17 +462,22 @@ extension Show.Programme {
             return try? JSONDecoder().decode(type,from:bytes)
         }
     }
+    @Published private(set) var availableBytes: Int64?
     @Published private(set) var recorderAvailable = false
     @Published private(set) var libraryError: String?
     private(set) var fileDetails = [URL:String]()
     func refresh(in folder:URL = Radio.folder, recorder:String? = Recorder.executable) {
         recorderAvailable = recorder != nil
+        availableBytes = nil
         let keys: Set<URLResourceKey> = [.isRegularFileKey,.fileSizeKey,.contentModificationDateKey]
         fileDetails.removeAll()
         let entries: [URL]
         do {
             try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
             entries = try FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
+            let volume = try? folder.resourceValues(forKeys:[.volumeAvailableCapacityKey,.volumeAvailableCapacityForImportantUsageKey])
+            availableBytes = [volume?.volumeAvailableCapacity.map(Int64.init),volume?.volumeAvailableCapacityForImportantUsage]
+                .compactMap { $0 }.max()
             libraryError = nil
         } catch {
             libraryError = "Can’t open Music/Relay. " + error.localizedDescription

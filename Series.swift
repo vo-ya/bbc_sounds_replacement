@@ -94,6 +94,11 @@ extension Subscription {
 
 extension Radio {
     var queue: [Show] { (jobs + subscriptions.flatMap(\.pending)).sorted { $0.start < $1.start } }
+    var estimatedBytes: Int64 {
+        // 320 kbit/s audio copied directly into the M4A container.
+        let seconds = queue.reduce(0.0) { $0 + max(0,$1.end.timeIntervalSince($1.start)) }
+        return Int64(exactly:(seconds * 40_000).rounded(.up)) ?? Int64.max
+    }
     func subscribe(_ show:Show, limit:Int) {
         guard !subscriptions.contains(where: { $0.id == show.seriesID }) else { return }
         var item = Subscription(id:show.seriesID,title:show.title,service:show.service_id,since:Date(),limit:limit)

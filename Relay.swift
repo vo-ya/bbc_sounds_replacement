@@ -447,6 +447,21 @@ extension Home {
         }.menuStyle(.borderlessButton).fixedSize()
     }
 
+    func recordingEstimate(available:Int64?) -> some View {
+        let estimate = r.estimatedBytes
+        let size = ByteCountFormatter.string(fromByteCount:estimate,countStyle:.file)
+        let free = available.map { ByteCountFormatter.string(fromByteCount:$0,countStyle:.file) }
+        return VStack(alignment:.leading,spacing:5) {
+            Text("Recording queue").font(.title3.bold())
+            Text("About " + size + " of audio" + (free.map { " · " + $0 + " available at last refresh" } ?? ""))
+                .foregroundStyle(.secondary)
+            if let available, available < estimate {
+                Label("The queue may need more space than is available.",systemImage:"exclamationmark.triangle")
+                    .foregroundStyle(orange)
+            }
+        }
+    }
+
     var seriesList: some View {
         VStack(alignment:.leading,spacing:12) {
             Text("Series subscriptions").font(.title3.bold())
@@ -474,7 +489,7 @@ extension Home {
                 }
             }
             Divider()
-            if !r.queue.isEmpty { Text("Recording queue").font(.title3.bold()) }
+            if !r.queue.isEmpty { recordingEstimate(available:r.availableBytes) }
         }.frame(maxWidth:.infinity,alignment:.leading).padding(.bottom,12)
     }
 }

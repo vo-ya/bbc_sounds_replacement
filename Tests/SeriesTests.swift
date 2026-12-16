@@ -536,6 +536,7 @@ actor ScheduleProbe {
         precondition(!scanner.queue.contains { $0.id == first.id })
         scanner.subscriptions = []
         scanner.jobs = [first,second,music]
+        precondition(scanner.estimatedBytes == 72_000_000)
         scanner.active = [second.id]
         let revised = airing("1","a",600)
         let activeChange = airing("2","b",700)
@@ -549,6 +550,7 @@ actor ScheduleProbe {
         precondition(scanner.recordingScheduleFailures.isEmpty)
         precondition(afterScan.jobs.map(\.start) == [revised.start,second.start,music.start], "Update scheduled times only")
         scanner.jobs = []
+        precondition(scanner.estimatedBytes == 0)
         let missed = rows[0]
         scanner.finish(missed,created:false,failure:"Disconnected")
         precondition(scanner.failedRecordings.first?.reason == "Disconnected")
