@@ -612,6 +612,13 @@ extension Show.Programme {
     func resumePosition(_ source:Source) -> Double? {
         source.key == resumeKey ? nil : progress[source.key]
     }
+    func forgetPosition(_ source:Source) {
+        guard source.key != resumeKey else { return }
+        var saved = Self.savedProgress(in:preferences)
+        saved[source.key] = nil
+        preferences.set(saved,forKey:"playbackProgress")
+        progress = saved
+    }
     func checkpoint() {
         guard let key = resumeKey, resumeAt == nil, length > 0, player.currentItem?.status == .readyToPlay else { return }
         var saved = Self.savedProgress(in:preferences)

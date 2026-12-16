@@ -7,6 +7,7 @@ import AVFoundation
         let suite = "MiniTests." + UUID().uuidString
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
+        prefs.set(["episode:test":90.0,"file:test.m4a":45.0],forKey:"playbackProgress")
         let radio = Radio(preferences:prefs)
         radio.player.isMuted = true
         let delegate = RelayDelegate()
@@ -44,6 +45,13 @@ import AVFoundation
         precondition(view.frame.height > idle && view.fittingSize == view.frame.size)
         precondition(screen.contains(window.frame))
         let source = radio.player.currentItem
+        radio.forgetPosition(.episode("test"))
+        let reopened = Radio(preferences:prefs)
+        precondition(reopened.resumePosition(.episode("test")) == nil)
+        let testFile = Radio.folder.appendingPathComponent("test.m4a")
+        precondition(reopened.resumePosition(.file(testFile)) == 45 && source === radio.player.currentItem)
+        radio.forgetPosition(.file(testFile))
+        precondition(Radio(preferences:prefs).resumePosition(.file(testFile)) == nil)
         let home = Home(r:radio,catalogue:menu.catalogue,mini:mini)
         let browse = home.catalogue
         browse.section = .results

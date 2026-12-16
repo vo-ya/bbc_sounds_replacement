@@ -89,12 +89,14 @@ func time(_ date: Date) -> String { date.formatted(date:.omitted,time:.shortened
 
 struct ResumeMenu: View {
     let position: Double
-    let resume, restart: () -> Void
+    let resume, restart, forget: () -> Void
     var body: some View {
         let label = "Resume at " + elapsed(position)
         Menu {
             Button(label,action:resume)
             Button("Play from Beginning",action:restart)
+            Divider()
+            Button("Forget Position",action:forget)
         } label: {
             Text(label).monospacedDigit().foregroundStyle(orange)
         }.menuStyle(.borderlessButton).fixedSize().help("Resume or play from the beginning")
@@ -404,7 +406,8 @@ struct Home: View {
                             Spacer()
                             if let position = r.resumePosition(.file(file)) {
                                 ResumeMenu(position:position,resume:{ r.play(file:file) },
-                                           restart:{ r.play(file:file,fromBeginning:true) })
+                                           restart:{ r.play(file:file,fromBeginning:true) },
+                                           forget:{ r.forgetPosition(.file(file)) })
                             }
                             Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label:{ Image(systemName:"folder") }
                                 .accessibilityLabel("Show " + name + " in Finder")

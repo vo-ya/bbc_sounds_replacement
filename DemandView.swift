@@ -209,7 +209,8 @@ extension Home {
             episodeButton(item,current:current,series:series)
             if r.resolving != item.id, let position = r.resumePosition(.episode(item.id)) {
                 ResumeMenu(position:position,resume:{ r.listen(item,container:series) },
-                           restart:{ r.listen(item,container:series,fromBeginning:true) })
+                           restart:{ r.listen(item,container:series,fromBeginning:true) },
+                           forget:{ r.forgetPosition(.episode(item.id)) })
             }
             Button { catalogue.toggleSaved(item,series:series) } label: {
                 Image(systemName:saved ? "bookmark.fill" : "bookmark")

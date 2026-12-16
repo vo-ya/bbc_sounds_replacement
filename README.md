@@ -104,7 +104,7 @@ Use the arrows beside a saved episode to change its position. **Play all** uses 
 
 Relay remembers your place in episodes and local recordings on this Mac. It saves progress on pause, when switching items and during playback. Items within two seconds of the end restart from the beginning.
 
-Click an episode or recording to resume it. For items with a saved position, open **Resume at** beside the title and choose **Play from Beginning** to start over.
+Click an episode or recording to resume it. For items with a saved position, open **Resume at** beside the title and choose **Play from Beginning** to start over. **Forget Position** removes the saved time without starting playback.
 
 Click **1×** in either player to choose a speed from 0.75× to 2× for episodes and recordings. Relay remembers your choice. Live radio and rewound broadcasts always play at normal speed.
 
