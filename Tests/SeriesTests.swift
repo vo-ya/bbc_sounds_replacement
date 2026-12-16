@@ -255,7 +255,12 @@ actor ScheduleProbe {
             try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"\#(id)","titles":{"primary":"Show"}}"#.utf8))
         }
         var played = [String]()
-        playlistRadio.playAll(list) { played.append($0.id); return audioURL }
+        var transition: CheckedContinuation<URL,Never>?
+        playlistRadio.playAll(list) { episode in
+            played.append(episode.id)
+            if episode.id == "beta" { return await withCheckedContinuation { transition = $0 } }
+            return audioURL
+        }
         await playlistRadio.streamRequest?.value
         for _ in 0..<100 where playlistRadio.length == 0 { try await Task.sleep(for:.milliseconds(30)) }
         playlistRadio.toggle()
@@ -267,6 +272,18 @@ actor ScheduleProbe {
             try await Task.sleep(for:.milliseconds(30))
             playlistRadio.tick()
         }
+        precondition(playlistRadio.waitingForEpisode && playlistRadio.resolving == "beta")
+        precondition(playlistRadio.transportLabel == "Cancel loading")
+        let queuedRequest = playlistRadio.streamRequest
+        playlistRadio.playOrPause()
+        transition?.resume(returning:audioURL)
+        await queuedRequest?.value
+        precondition(playlistRadio.player.currentItem == nil && !playlistRadio.wantsPlay && playlistRadio.resolving == nil)
+        playlistRadio.playAll(Array(list.dropFirst())) { episode in
+            if episode.id == "gamma" { played.append(episode.id) }
+            return audioURL
+        }
+        await playlistRadio.streamRequest?.value
         precondition(played == ["alpha","beta"] && playlistRadio.upNext.first?.id == "gamma")
         playlistRadio.playNext()
         playlistRadio.playNext()

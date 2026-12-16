@@ -671,7 +671,13 @@ extension Show.Programme {
                 if wantsPlay {
                     checkpoint()
                     wantsPlay = false
-                    playNext()
+                    if !upNext.isEmpty {
+                        player.replaceCurrentItem(with:nil)
+                        episode = nil
+                        episodeContainer = nil
+                        drag = nil
+                        playNext()
+                    }
                 }
             } else if wantsPlay && !live && instant.timeIntervalSince(lastCheckpoint) >= 15 {
                 checkpoint()
