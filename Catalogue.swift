@@ -259,6 +259,14 @@ enum BBC {
         defaults.set(try? JSONEncoder().encode(favourites),forKey:"demandStations")
     }
 
+    private func updateFeed(_ id:String, page:BBC.Page?) {
+        guard favourites.contains(where:{ $0.id == id }) else { return }
+        guard let page else { failed.insert(id); return }
+        feeds[id] = page
+        updated[id] = Date()
+        failed.remove(id)
+    }
+
     func fetchFavourites() async {
         guard !fetching, !favourites.isEmpty else { return }
         fetching = true
@@ -276,12 +284,7 @@ enum BBC {
             }
             for await (id,page) in group {
                 guard !Task.isCancelled else { break }
-                if let page {
-                    feeds[id] = page
-                    updated[id] = Date()
-                } else {
-                    failed.insert(id)
-                }
+                updateFeed(id,page:page)
                 completed += 1
                 if let next = remaining.next() { enqueue(next) }
             }
@@ -335,6 +338,8 @@ enum BBC {
         error = nil
         retryMore = more
         let offset = more ? nextOffset : 0
+        let network = selection?.0
+        let station = !more && network?.hasPrefix("network:") == true ? network.map { String($0.dropFirst(8)) } : nil
         request = Task {
             defer { if !Task.isCancelled { busy = false } }
             do {
@@ -343,6 +348,7 @@ enum BBC {
                     let page = try await loader(show.0,offset)
                     try Task.checkCancellation()
                     apply(page,more:more)
+                    if let station { updateFeed(station,page:page) }
                 } else {
                     let hits = try await findShows(searchTerm)
                     try Task.checkCancellation()
@@ -351,7 +357,10 @@ enum BBC {
                     total = episodes.count
                 }
             } catch {
-                if !Task.isCancelled { self.error = "Couldn’t load the BBC catalogue. Try again." }
+                if !Task.isCancelled {
+                    if let station { updateFeed(station,page:nil) }
+                    self.error = "Couldn’t load the BBC catalogue. Try again."
+                }
             }
         }
     }

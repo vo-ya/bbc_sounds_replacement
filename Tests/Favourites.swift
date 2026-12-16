@@ -115,6 +115,16 @@ actor SampleLoader {
         browsing.open(("network:one","One"))
         browsing.request?.cancel()
         precondition(!browsing.canReturn)
+        restored.open(("network:scotland","Scotland"))
+        restored.load { _,_ in BBC.Page(total:2,data:[item]) }
+        await restored.request?.value
+        precondition(restored.feeds["scotland"]?.data.first?.id == item.id)
+        restored.load(more:true) { _,_ in BBC.Page(total:2,data:[more]) }
+        await restored.request?.value
+        precondition(restored.feeds["scotland"]?.data.count == 1 && restored.episodes.count == 2)
+        restored.load { _,_ in throw URLError(.timedOut) }
+        await restored.request?.value
+        precondition(restored.feeds["scotland"]?.data.first?.id == item.id && restored.failed.contains("scotland"))
         library.apply(.init(total:4,data:[item]),more:false)
         library.apply(.init(total:4,data:[item,more]),more:true)
         precondition(library.nextOffset == 3 && library.episodes.map(\.id) == ["episode","second"])
