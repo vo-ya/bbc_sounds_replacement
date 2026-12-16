@@ -161,6 +161,14 @@ extension Show.Programme {
     @Published var query = ""
     @Published var drag: Double?
     @Published var confirm: Show?
+    @Published var details: Show?
+    func browseEpisodes(_ show:Show, in catalogue:Catalogue) {
+        guard let id = show.containerID else { return }
+        details = nil
+        library = false
+        onDemand = true
+        catalogue.open((id,show.title))
+    }
     @Published var station = Station.all[0] {
         didSet {
             guard oldValue != station else { return }

@@ -83,6 +83,7 @@ struct Home: View {
             player
         }.background(ink).tint(orange).buttonStyle(.plain)
         .onAppear { r.openMainWindow(catalogue) }
+        .sheet(item:$r.details) { show in programmeDetails(show) }
         .task(id:r.station) {
             while !Task.isCancelled {
                 await r.load()
@@ -213,10 +214,12 @@ struct Home: View {
                                     Image(systemName:"play.circle.fill").font(.title).foregroundStyle(.white)
                                 }.help("Listen from the start")
                             }
-                            VStack(alignment:.leading,spacing:4) {
-                                Text(show.title).font(.headline)
-                                Text([show.programme.titles.secondary,"\(Int(show.end.timeIntervalSince(show.start)/60)) min"].compactMap{$0}.joined(separator:"  ·  ")).foregroundStyle(.secondary)
-                            }.lineLimit(1)
+                            Button { r.details = show } label: {
+                                VStack(alignment:.leading,spacing:4) {
+                                    Text(show.title).font(.headline)
+                                    Text([show.programme.titles.secondary,"\(Int(show.end.timeIntervalSince(show.start)/60)) min"].compactMap{$0}.joined(separator:"  ·  ")).foregroundStyle(.secondary)
+                                }.lineLimit(1).contentShape(Rectangle())
+                            }.help("Programme details").accessibilityHint("Show programme details")
                             Spacer()
                             let queued = r.queue.contains { $0.id == show.id }
                             seriesMenu(show)
@@ -231,6 +234,32 @@ struct Home: View {
             }.id("\(r.station.id)-\(r.upcoming)")
         }.padding(26).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
     }
+    func programmeDetails(_ show:Show) -> some View {
+        VStack(alignment:.leading,spacing:14) {
+            HStack {
+                Text("BBC " + show.station.name).font(.headline).foregroundStyle(orange)
+                Spacer()
+                Button("Done") { r.details = nil }.keyboardShortcut(.defaultAction)
+            }
+            ScrollView {
+                VStack(alignment:.leading,spacing:10) {
+                    Text(show.title).font(.title.bold())
+                    if let episode = show.programme.titles.secondary { Text(episode).font(.title3) }
+                    Text((show.start..<show.end).formatted(date:.abbreviated,time:.shortened)).foregroundStyle(.secondary)
+                    if let summary = show.programme.synopses?.short { Text(summary).textSelection(.enabled) }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }
+            if let id = show.containerID {
+                HStack {
+                    followButton(id,show.title)
+                    Spacer()
+                    Button("Browse episodes ›") { r.browseEpisodes(show,in:catalogue) }.foregroundStyle(orange)
+                }
+            }
+        }.padding(24).frame(width:480,height:340).preferredColorScheme(.dark)
+            .onExitCommand { r.details = nil }
+    }
+
     var recordings: some View {
         VStack(alignment:.leading,spacing:20) {
             HStack {

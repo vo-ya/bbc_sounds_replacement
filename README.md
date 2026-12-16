@@ -70,6 +70,7 @@ Choose a station in the sidebar and press **Listen live**. To catch the beginnin
 - Control-click a station and choose **Pin station to top** to put it first in the sidebar and the mini player’s station menu.
 - **Listen again** lists recent programmes. If the stream no longer includes a programme’s start, Relay warns you. Otherwise playback continues into the next broadcast.
 - **Coming up** shows scheduled programmes through the next BBC broadcast day. Relay displays times in your Mac’s time zone.
+- Click a title in the schedule for programme details. When the BBC links a series, you can follow it or browse its episodes.
 - **Find a show** matches words in any order across the programme title and episode subtitle. You can leave out accents.
 - **LIVE** returns to the current broadcast after rewinding. Use the timeline or the 30-second buttons to move through the stream.
 
