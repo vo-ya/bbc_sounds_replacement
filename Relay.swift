@@ -248,10 +248,19 @@ struct Home: View {
                             Spacer()
                             let queued = r.queue.contains { $0.id == show.id }
                             seriesMenu(show)
-                            let saved = r.isSaved(show)
-                            Button(saved ? "Saved" : queued ? "In queue" : r.upcoming ? "Schedule" : "Save") {
-                                if accepted { r.jobs.append(show) } else { r.confirm = show }
-                            }.disabled(queued || saved).padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.1),in:Capsule())
+                            if let saved = r.recording(for:show) {
+                                let pause = r.local == saved && r.wantsPlay
+                                Button { r.selectRecording(saved) } label: {
+                                    Label("Saved",systemImage:pause ? "pause.fill" : "play.fill")
+                                        .foregroundStyle(orange).padding(.horizontal,12).padding(.vertical,7)
+                                        .background(.white.opacity(0.1),in:Capsule())
+                                }.help(pause ? "Pause recording" : "Play recording")
+                                    .accessibilityLabel((pause ? "Pause recording of " : "Play recording of ") + show.title)
+                            } else {
+                                Button(queued ? "In queue" : r.upcoming ? "Schedule" : "Save") {
+                                    if accepted { r.jobs.append(show) } else { r.confirm = show }
+                                }.disabled(queued).padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.1),in:Capsule())
+                            }
                         }.padding(.vertical,11)
                         Divider()
                     }

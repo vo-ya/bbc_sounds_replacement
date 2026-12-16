@@ -262,15 +262,16 @@ extension Show.Programme {
     @Published var message: String?
     @Published var playing: Station?
     @Published var local: URL?
-    private var recordedNames = Set<String>()
+    private var recordingsByName = [String:URL]()
     @Published var files = [URL]() {
         didSet {
-            recordedNames = Set(files.map { $0.deletingPathExtension().lastPathComponent })
+            recordingsByName = Dictionary(files.map { ($0.deletingPathExtension().lastPathComponent,$0) },
+                                          uniquingKeysWith:{ newest,_ in newest })
             filterRecordings()
         }
     }
-    func isSaved(_ show:Show) -> Bool {
-        recordedNames.contains(show.file.deletingPathExtension().lastPathComponent)
+    func recording(for show:Show) -> URL? {
+        recordingsByName[show.file.deletingPathExtension().lastPathComponent]
     }
     @Published var recordingQuery = "" { didSet { filterRecordings() } }
     private(set) var matchingFiles = [URL]()

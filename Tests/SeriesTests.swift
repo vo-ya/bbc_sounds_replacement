@@ -120,9 +120,9 @@ actor ScheduleProbe {
         precondition(radio.query.isEmpty && !radio.upcoming && radio.shows.isEmpty)
         precondition(radio.programme(at:now)?.id == rows[0].id)
         radio.files = [first.file.deletingPathExtension().appendingPathExtension("M4A")]
-        precondition(radio.isSaved(first) && !radio.isSaved(second))
+        precondition(radio.recording(for:first)?.pathExtension == "M4A" && radio.recording(for:second) == nil)
         radio.files.removeAll()
-        precondition(!radio.isSaved(first))
+        precondition(radio.recording(for:first) == nil)
         let pin = Station.all.last!
         radio.togglePin(pin)
         precondition(radio.stationChoices.first == pin && radio.playing == Station.all[0] && radio.station == Station.all[2])
