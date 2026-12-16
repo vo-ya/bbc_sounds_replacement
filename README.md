@@ -96,6 +96,8 @@ Choose **Show Relay** to reopen the main window or **Quit Relay** to exit the ap
 
 ## On demand
 
+Control-click an episode and choose **Episode Details** to read its summary and availability. During playback, click the title in the main player to open the same view.
+
 Click the bookmark beside an episode to add it to **On demand → Saved**. Click it again to remove it. Relay stores the listing on this Mac and streams the audio when you play it. BBC availability limits still apply.
 
 Type in **Find saved episodes** to narrow the list and choose **Play matches** to play the filtered selection.

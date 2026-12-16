@@ -199,6 +199,12 @@ enum BBC {
     }
     @Published var section = Section.stations
     @Published private(set) var savedEpisodes: [Listing]
+    @Published var episodeDetails: Listing?
+    func inspect(_ item:Listing, series:String?) {
+        var copy = item
+        if let series { copy.container = .init(id:series) }
+        episodeDetails = copy
+    }
     @Published var savedFilter = ""
     var matchingSaved: [Listing] {
         savedFilter.isEmpty ? savedEpisodes : savedEpisodes.filter { $0.matches(savedFilter) }

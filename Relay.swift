@@ -120,6 +120,7 @@ struct Home: View {
         }.background(ink).tint(orange).buttonStyle(.plain)
         .onAppear { r.openMainWindow(catalogue) }
         .sheet(item:$r.details) { show in programmeDetails(show) }
+        .sheet(item:$catalogue.episodeDetails) { item in episodeDetails(item) }
         .task(id:r.missingPlaybackDay) {
             if let day = r.missingPlaybackDay { await r.loadPlaybackDay(day.station,date:day.day) }
         }
@@ -435,6 +436,10 @@ struct Home: View {
                         }
                     }.help("Show " + playing.name + " guide · " + title)
                         .accessibilityLabel("Show guide for " + playing.name + ", " + title)
+                } else if let episode = r.episode {
+                    Button { catalogue.inspect(episode,series:r.episodeContainer) } label: {
+                        Text(title).font(.headline).lineLimit(1)
+                    }.help("Episode details · " + title)
                 } else {
                     Text(title).font(.headline).lineLimit(1).help(title)
                 }
