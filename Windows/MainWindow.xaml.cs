@@ -79,10 +79,10 @@ public partial class MainWindow : Window
         listings.Dispose();
         listings = new();
         var token = listings.Token;
-        refresh = DateTimeOffset.UtcNow.AddMinutes(10);
         Hint.Text = "Loading schedule…";
         try
         {
+            refresh = Radio.NextRefresh(DateTimeOffset.UtcNow);
             var result = await Radio.Schedule(Current, token, shows);
             if (token.IsCancellationRequested) return;
             shows = result;
@@ -90,7 +90,11 @@ public partial class MainWindow : Window
             Update();
         }
         catch (Exception) when (token.IsCancellationRequested) { }
-        catch (Exception) { Hint.Text = "Schedule unavailable. Live playback is still available."; }
+        catch (Exception)
+        {
+            if (refresh <= DateTimeOffset.UtcNow) refresh = DateTimeOffset.UtcNow.AddMinutes(10);
+            Hint.Text = "Schedule unavailable. Live playback is still available.";
+        }
     }
 
     void Stop()

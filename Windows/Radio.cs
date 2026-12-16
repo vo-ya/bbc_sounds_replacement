@@ -142,13 +142,25 @@ static class Radio
     public static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     static Radio() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("Relay/0.1 (BBC radio player)");
 
+    static TimeZoneInfo London => TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+    static DateTime ScheduleDay(DateTimeOffset now) => TimeZoneInfo.ConvertTime(now, London).Date;
+
+    internal static string ScheduleUrl(Station station, DateTime date) =>
+        FormattableString.Invariant($"https://rms.api.bbc.co.uk/v2/broadcasts?service={station.Id}&date={date:yyyy-MM-dd}&limit=100");
+
+    public static DateTimeOffset NextRefresh(DateTimeOffset now)
+    {
+        var next = now.AddMinutes(10);
+        DateTimeOffset midnight = TimeZoneInfo.ConvertTimeToUtc(ScheduleDay(now).AddDays(1), London);
+        return next < midnight ? next : midnight;
+    }
+
     public static async Task<Show[]> Schedule(Station station, CancellationToken token, Show[]? cached = null)
     {
-        var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
-        var day = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, london).Date;
+        var day = ScheduleDay(DateTimeOffset.UtcNow);
         async Task<List<Show>> Fetch(DateTime date)
         {
-            var url = $"https://rms.api.bbc.co.uk/v2/broadcasts?service={station.Id}&date={date:yyyy-MM-dd}&limit=100";
+            var url = ScheduleUrl(station, date);
             return ParseSchedule(station, await Client.GetStringAsync(url, token));
         }
         return await CombineDays(Fetch(day.AddDays(-1)), Fetch(day), token, cached, day);
@@ -171,12 +183,11 @@ static class Radio
         if (days.All(rows => rows is not { Count: > 0 })) throw new InvalidDataException("Schedule unavailable.");
         if (cached != null && day.HasValue)
         {
-            var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
             for (int i = 0; i < days.Length; i++)
             {
                 if (days[i] is { Count: > 0 }) continue;
                 var missing = day.Value.AddDays(i - 1);
-                days[i] = cached.Where(s => TimeZoneInfo.ConvertTime(s.Start, london).Date == missing).ToList();
+                days[i] = cached.Where(s => ScheduleDay(s.Start) == missing).ToList();
             }
         }
         var rows = days.OfType<List<Show>>().SelectMany(d => d).Distinct().OrderBy(s => s.Start).ToArray();

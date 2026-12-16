@@ -2,6 +2,7 @@ using LibVLCSharp.Shared;
 using System;
 using System.Linq;
 using System.IO;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -21,6 +22,21 @@ a.ts
 b.ts
 """);
 var boundary = DateTimeOffset.Parse("2026-01-03T00:00:05.400Z");
+var originalCulture = CultureInfo.CurrentCulture;
+try
+{
+    CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");
+    Check(Radio.ScheduleUrl(stations[0], boundary.UtcDateTime.Date).Contains("date=2026-01-03&"),
+          "Use Gregorian BBC dates with a Buddhist system calendar");
+}
+finally { CultureInfo.CurrentCulture = originalCulture; }
+foreach (var midnight in new[] { "2026-01-03T00:00:00Z", "2026-06-01T23:00:00Z",
+                                  "2026-03-29T23:00:00Z", "2026-10-26T00:00:00Z" })
+{
+    var londonStart = DateTimeOffset.Parse(midnight);
+    Check(Radio.NextRefresh(londonStart.AddMinutes(-3)) == londonStart, "Refresh at London midnight");
+    Check(Radio.NextRefresh(londonStart) == londonStart.AddMinutes(10), "Normal refresh interval");
+}
 Check(sample[1].Start == boundary && sample[1].Url.AbsolutePath.EndsWith("/b.ts"), "Segment time and URL");
 Check(Radio.Position(sample, boundary.AddMilliseconds(-1)) == 0 && Radio.Position(sample, boundary) == 1, "Seek boundary");
 Check(Radio.Position(sample, DateTimeOffset.MinValue) == 0 && Radio.Position(sample, null) == 0, "Short playlist");
