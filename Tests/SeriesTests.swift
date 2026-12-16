@@ -119,6 +119,10 @@ actor ScheduleProbe {
         radio.station = Station.all[2]
         precondition(radio.query.isEmpty && !radio.upcoming && radio.shows.isEmpty)
         precondition(radio.programme(at:now)?.id == rows[0].id)
+        radio.files = [first.file.deletingPathExtension().appendingPathExtension("M4A")]
+        precondition(radio.isSaved(first) && !radio.isSaved(second))
+        radio.files.removeAll()
+        precondition(!radio.isSaved(first))
         let pin = Station.all.last!
         radio.togglePin(pin)
         precondition(radio.stationChoices.first == pin && radio.playing == Station.all[0] && radio.station == Station.all[2])

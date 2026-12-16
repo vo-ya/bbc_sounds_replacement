@@ -248,7 +248,7 @@ struct Home: View {
                             Spacer()
                             let queued = r.queue.contains { $0.id == show.id }
                             seriesMenu(show)
-                            let saved = r.files.contains { $0.lastPathComponent == show.file.lastPathComponent }
+                            let saved = r.isSaved(show)
                             Button(saved ? "Saved" : queued ? "In queue" : r.upcoming ? "Schedule" : "Save") {
                                 if accepted { r.jobs.append(show) } else { r.confirm = show }
                             }.disabled(queued || saved).padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.1),in:Capsule())
