@@ -74,6 +74,24 @@ struct Subscription: Identifiable, Codable {
     }
 }
 
+extension Subscription {
+    init(from decoder:Decoder) throws {
+        let fields = try decoder.container(keyedBy:CodingKeys.self)
+        id = try fields.decode(String.self,forKey:.id)
+        title = try fields.decode(String.self,forKey:.title)
+        service = try fields.decode(String.self,forKey:.service)
+        since = try fields.decode(Date.self,forKey:.since)
+        limit = (try? fields.decode(Int.self,forKey:.limit)) ?? 0
+        func valid<T:Decodable>(_ type:T.Type,_ key:CodingKeys) -> [T] {
+            (try? fields.decode([DecodedRow<T>].self,forKey:key))?.compactMap(\.item) ?? []
+        }
+        pending = valid(Show.self,.pending)
+        seen = Set(valid(String.self,.seen))
+        skipped = Set(valid(String.self,.skipped))
+        copies = valid(Copy.self,.copies)
+    }
+}
+
 extension Radio {
     var queue: [Show] { (jobs + subscriptions.flatMap(\.pending)).sorted { $0.start < $1.start } }
     func subscribe(_ show:Show, limit:Int) {

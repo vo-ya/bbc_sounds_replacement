@@ -433,6 +433,15 @@ actor ScheduleProbe {
         let stored = String(decoding:prefs.data(forKey:"queue")!,as:UTF8.self)
         prefs.set(Data(("[null,{}," + stored.dropFirst()).utf8),forKey:"queue")
         sub.pending = [first,second,rows[4]]
+        var damagedRules = try JSONSerialization.jsonObject(with:JSONEncoder().encode(sub)) as! [String:Any]
+        damagedRules["pending"] = [NSNull()] + (damagedRules["pending"] as! [Any])
+        damagedRules["copies"] = [["invalid":true]]
+        damagedRules["seen"] = ["old",42] as [Any]
+        damagedRules["skipped"] = ["skip",NSNull()] as [Any]
+        prefs.set(try JSONSerialization.data(withJSONObject:[damagedRules]),forKey:"subscriptions")
+        let repaired = Radio(preferences:prefs)
+        precondition(repaired.subscriptions.first?.seen == ["old"] && repaired.subscriptions.first?.skipped == ["skip"])
+        precondition(repaired.queue.map(\.id) == [first.id,second.id])
         radio.subscriptions = [sub,sub]
         let recovered = Radio(preferences:prefs)
         precondition(recovered.jobs.map(\.id) == [first.id])
