@@ -116,7 +116,9 @@ struct Home: View {
             Text("BBC RADIO").font(.caption.bold()).tracking(2).foregroundStyle(.secondary)
             ScrollView {
                 VStack(spacing:3) {
-                    ForEach(Station.all) { s in
+                    ForEach(r.stationChoices) { s in
+                        let pinned = r.pinnedStations.contains(s)
+                        let action = pinned ? "Unpin station" : "Pin station to top"
                         Button {
                             if s == r.station {
                                 r.upcoming = false
@@ -131,8 +133,12 @@ struct Home: View {
                                 Text(s.name).font(.system(size:13,weight:.semibold))
                                 Spacer()
                                 if s == r.playing { Image(systemName:"waveform").foregroundStyle(orange) }
+                                else if pinned { Image(systemName:"pin.fill").font(.caption).foregroundStyle(orange) }
                             }.padding(6).background(.white.opacity(s == r.station && !r.library && !r.onDemand ? 0.12 : 0),in:RoundedRectangle(cornerRadius:8)).contentShape(Rectangle())
                         }
+                        .contextMenu { Button(action) { r.togglePin(s) } }
+                        .help("Control-click to " + action.lowercased())
+                        .accessibilityAction(named:Text(action)) { r.togglePin(s) }
                     }
                 }
             }

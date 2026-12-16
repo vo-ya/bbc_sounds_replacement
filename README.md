@@ -67,6 +67,7 @@ The BBC controls programme availability and the length of the rewind window. The
 
 Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station. Relay remembers your selected station and opens silently.
 
+- Control-click a station and choose **Pin station to top** to put it first in the sidebar and the mini player’s station menu.
 - **Listen again** lists recent programmes. If the stream no longer includes a programme’s start, Relay warns you. Otherwise playback continues into the next broadcast.
 - **Coming up** shows scheduled programmes through the next BBC broadcast day. Relay displays times in your Mac’s time zone.
 - **Find a show** matches words in any order across the programme title and episode subtitle. You can leave out accents.

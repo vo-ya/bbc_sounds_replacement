@@ -148,6 +148,15 @@ extension Show.Programme {
 #else
     nonisolated static let folder = FileManager.default.urls(for:.musicDirectory,in:.userDomainMask)[0].appendingPathComponent("Relay")
 #endif
+    @Published private(set) var pinnedStations = [Station]()
+    var stationChoices: [Station] {
+        pinnedStations + Station.all.filter { !pinnedStations.contains($0) }
+    }
+    func togglePin(_ station:Station) {
+        if pinnedStations.contains(station) { pinnedStations.removeAll { $0 == station } }
+        else { pinnedStations.insert(station,at:0) }
+        preferences.set(pinnedStations.map(\.id),forKey:"pinnedStations")
+    }
     @Published var upcoming = false
     @Published var query = ""
     @Published var drag: Double?
@@ -344,6 +353,11 @@ extension Show.Programme {
         self.preferences = preferences
         if let id = preferences.string(forKey:"selectedStation"),
            let saved = Station.all.first(where:{ $0.id == id }) { station = saved }
+        var restoredPins = Set<String>()
+        pinnedStations = (preferences.stringArray(forKey:"pinnedStations") ?? []).compactMap { id in
+            guard restoredPins.insert(id).inserted else { return nil }
+            return Station.all.first { $0.id == id }
+        }
         progress = Self.savedProgress(in:preferences)
         let speed = preferences.float(forKey:"playbackSpeed")
         if Self.playbackSpeeds.contains(speed) { playbackSpeed = speed }

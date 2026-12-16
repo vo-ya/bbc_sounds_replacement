@@ -188,7 +188,7 @@ struct RelayMenu: View {
 
     private var stationMenu: some View {
         Menu {
-            ForEach(Station.all) { choice in
+            ForEach(r.stationChoices) { choice in
                 Button {
                     r.station = choice
                     r.play(choice)
