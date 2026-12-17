@@ -261,10 +261,10 @@ struct Home: View {
                             }
                             Button { r.details = show } label: {
                                 VStack(alignment:.leading,spacing:4) {
-                                    Text(show.title).font(.headline)
+                                    Text(show.title).font(.headline).lineLimit(2).fixedSize(horizontal:false,vertical:true)
                                     Text([show.programme.titles.secondary,"\(Int(show.end.timeIntervalSince(show.start)/60)) min"].compactMap{$0}.joined(separator:"  ·  ")).foregroundStyle(.secondary)
-                                }.lineLimit(1).contentShape(Rectangle())
-                            }.help("Programme details").accessibilityHint("Show programme details")
+                                }.lineLimit(1).multilineTextAlignment(.leading).contentShape(Rectangle())
+                            }.help(show.title + " · Programme details").accessibilityHint("Show programme details")
                             Spacer()
                             let queued = r.queue.contains { $0.id == show.id }
                             seriesMenu(show)
