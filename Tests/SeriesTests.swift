@@ -19,7 +19,8 @@ actor ScheduleProbe {
         precondition(Radio.liveDelay(length:3600,position:3570.01) == nil)
         precondition(Radio.liveDelay(length:3600,position:3570) == "0:30 behind live")
         precondition(Radio.liveDelay(length:7200,position:30) == "1:59:30 behind live")
-        let playlist = ["#EXTINF:4,", "#EXTINF:8,", "#EXTINF:6,"]
+        let origin = ISO8601DateFormatter().date(from:"2026-01-01T00:00:00Z")!
+        let playlist = ["#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z","#EXTINF:4,","a.ts","#EXTINF:8,","b.ts","#EXTINF:6,","c.ts"]
         let stream = Station.all[0].url
         for status in [403,503] {
             var attempts = 0
@@ -42,11 +43,19 @@ actor ScheduleProbe {
             }
         }
         do { _ = try await stopped.value; preconditionFailure() } catch is CancellationError {}
-        let middle = try Recorder.startPoint(playlist,offset:10)
+        let middle = try Recorder.startPoint(playlist,at:origin.addingTimeInterval(10))
         precondition(middle.index == -2 && middle.skip == 6)
-        let boundary = try Recorder.startPoint(playlist,offset:12)
+        let boundary = try Recorder.startPoint(playlist,at:origin.addingTimeInterval(12))
         precondition(boundary.index == -1 && boundary.skip == 0)
-        precondition((try? Recorder.startPoint(["#EXTINF:nan,"],offset:0)) == nil)
+        precondition((try? Recorder.startPoint([playlist[0],"#EXTINF:nan,","a.ts"],at:origin)) == nil)
+        precondition((try? Recorder.startPoint([playlist[0],"#EXT-X-GAP","#EXTINF:4,","a.ts"],at:origin)) == nil)
+        let livePoint = try Recorder.startPoint(playlist,at:origin.addingTimeInterval(25))
+        precondition(livePoint.index == -1 && livePoint.skip == 13)
+        let gap = ["#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z","#EXTINF:4,","a.ts",
+                   "#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:10.500Z","#EXTINF:8,","b.ts","#EXTINF:6,","c.ts"]
+        let resumedPoint = try Recorder.startPoint(gap,at:origin.addingTimeInterval(12))
+        precondition(resumedPoint.index == -2 && resumedPoint.skip == 1.5)
+        precondition((try? Recorder.startPoint(gap,at:origin.addingTimeInterval(5))) == nil)
         let iso = ISO8601DateFormatter()
         for (stamp,hours) in [("2026-03-29T22:30:00Z",23),("2026-10-25T23:30:00Z",25)] {
             let days = Show.scheduleDays(around:iso.date(from:stamp)!)

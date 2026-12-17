@@ -25,16 +25,43 @@ enum Recorder {
         throw failure("BBC rewind playlist unavailable. Please try again.")
     }
     // FFmpeg counts live segments backwards from the end of the playlist.
-    static func startPoint(_ lines:[String], offset:Double) throws -> (index:Int, skip:Double) {
-        let segments = lines.filter { $0.hasPrefix("#EXTINF:") }
-        var remaining = offset
-        for (index, line) in segments.enumerated() {
-            guard let duration = Double(line.dropFirst(8).prefix { $0 != "," }),
-                  duration.isFinite, duration > 0 else { throw failure("Invalid segment duration.") }
-            if remaining < duration || index == segments.count - 1 {
-                return (index - segments.count, remaining)
+    static func startPoint(_ lines:[String], at target:Date) throws -> (index:Int, skip:Double) {
+        let prefix = "#EXT-X-PROGRAM-DATE-TIME:"
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
+        let whole = ISO8601DateFormatter()
+        var start: Date?
+        var duration: Double?
+        var missing = false
+        let count = lines.filter { !$0.isEmpty && !$0.hasPrefix("#") }.count
+        var index = -count
+        let gap = failure("The programme starts in a gap in the BBC rewind stream.")
+        for line in lines where !line.isEmpty {
+            if line.hasPrefix(prefix) {
+                let stamp = String(line.dropFirst(prefix.count))
+                start = fractional.date(from:stamp) ?? whole.date(from:stamp)
+                guard start != nil else { throw failure("Invalid broadcast timestamp.") }
+            } else if line.hasPrefix("#EXTINF:") {
+                duration = Double(line.dropFirst(8).prefix { $0 != "," })
+            } else if line == "#EXT-X-GAP" {
+                missing = true
+            } else if !line.hasPrefix("#") {
+                guard let time = start else { throw failure("Missing broadcast timestamp.") }
+                guard let seconds = duration, seconds.isFinite, seconds > 0 else { throw failure("Invalid segment duration.") }
+                let skip = target.timeIntervalSince(time)
+                if skip < -0.001 {
+                    throw index == -count ? failure("The start is outside the available rewind window.") : gap
+                }
+                // A new live broadcast can start just beyond the published playlist.
+                if skip < seconds - 0.001 || index == -1 {
+                    guard !missing else { throw gap }
+                    return (index,max(0,skip))
+                }
+                start = time.addingTimeInterval(seconds)
+                duration = nil
+                missing = false
+                index += 1
             }
-            remaining -= duration
         }
         throw failure("No playable segments.")
     }
@@ -66,13 +93,7 @@ enum Recorder {
             throw failure("Install FFmpeg with Homebrew to record.")
         }
         let lines = try await playlist(show.station.url)
-        let prefix = "#EXT-X-PROGRAM-DATE-TIME:"
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
-        guard let stamp = lines.first(where:{ $0.hasPrefix(prefix) }),
-              let first = iso.date(from:String(stamp.dropFirst(prefix.count))) ?? ISO8601DateFormatter().date(from:String(stamp.dropFirst(prefix.count))) else { throw failure("Invalid broadcast timestamp.") }
-        guard show.start >= first else { throw failure("The start is outside the available rewind window.") }
-        let point = try startPoint(lines, offset:show.start.timeIntervalSince(first))
+        let point = try startPoint(lines,at:show.start)
         let tmp = show.file.deletingLastPathComponent().appendingPathComponent(".\(UUID()).m4a")
         defer { try? FileManager.default.removeItem(at:tmp) }
         let process = Process()
