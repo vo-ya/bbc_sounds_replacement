@@ -615,6 +615,7 @@ extension Show.Programme {
                 : "Some listings couldn’t be updated."
         }
     }
+    private var reachedEnd = false
     private var resumeAt: Double?
     private var lastCheckpoint = Date.distantPast
     @Published private var progress = [String:Double]()
@@ -672,6 +673,7 @@ extension Show.Programme {
         playbackShows = shows.filter { $0.service_id == station?.id }
         playing = station
         pending = date
+        reachedEnd = false
         wantsPlay = true
         player.pause()
         player.defaultRate = live ? 1 : playbackSpeed
@@ -682,6 +684,7 @@ extension Show.Programme {
     }
     func seek(_ seconds:Double) {
         guard let range else { return }
+        reachedEnd = false
         // A timeline gesture can arrive before the first resume or replay tick.
         pending = nil
         resumeAt = nil
@@ -704,7 +707,7 @@ extension Show.Programme {
         cancelStreamRequest()
         if wantsPlay { player.pause(); checkpoint() }
         else {
-            if !live && position >= length-0.3 { seek(0) }
+            if !live && length > 0 && (reachedEnd || position >= length - 0.01) { seek(0) }
             if pending == nil { player.play() }
         }
         wantsPlay.toggle()
@@ -791,6 +794,7 @@ extension Show.Programme {
                 }
             } else if !live && player.rate == 0 && length > 0 && position >= length-0.3 {
                 if wantsPlay {
+                    reachedEnd = true
                     checkpoint()
                     wantsPlay = false
                     if !upNext.isEmpty {

@@ -358,6 +358,25 @@ actor ScheduleProbe {
             if paused { precondition(abs(scrubbing.position - 3.375) < 0.01) }
             precondition((scrubbing.player.rate > 0) == !paused, "Respect play intent when overriding resume")
         }
+        scrubbing.play(file:audioURL,fromBeginning:true)
+        for _ in 0..<100 where scrubbing.length == 0 { try await Task.sleep(for:.milliseconds(20)) }
+        scrubbing.toggle()
+        scrubbing.seek(-30)
+        try await Task.sleep(for:.milliseconds(120))
+        precondition(scrubbing.position < 0.01 && scrubbing.player.rate == 0)
+        scrubbing.seek(scrubbing.length + 30)
+        try await Task.sleep(for:.milliseconds(120))
+        precondition(scrubbing.position >= 9.99 && !scrubbing.wantsPlay)
+        scrubbing.toggle()
+        try await Task.sleep(for:.milliseconds(100))
+        precondition(scrubbing.position < 1 && scrubbing.player.rate > 0)
+        scrubbing.toggle()
+        scrubbing.seek(9.8)
+        try await Task.sleep(for:.milliseconds(120))
+        scrubbing.toggle()
+        try await Task.sleep(for:.milliseconds(70))
+        precondition(scrubbing.position >= 9.8, "A deliberate seek just before the end should play the tail")
+        scrubbing.player.pause()
         // Use a real seekable item with the live player's fallback broadcast clock.
         let replay = Radio(preferences:prefs)
         replay.player.isMuted = true
