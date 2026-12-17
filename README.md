@@ -152,10 +152,11 @@ Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a succe
 
 ## Development
 
-For Windows, see [build instructions and tests](Windows/README.md#development). Start with the offline checks. The other Mac checks use the internet. The playback tests run muted.
+For Windows, see [build instructions and tests](Windows/README.md#development). Start with `bash Tests/test.sh --verify` for the full offline Mac checks. The live checks use the internet. Playback tests run muted.
 
 | Command | What it checks |
 | --- | --- |
+| `bash Tests/test.sh --verify` | All offline tests and signed app build checks in temporary folders. Requires Python 3.9 or later and the Mac build tools |
 | `bash Tests/build.sh` | Builds a temporary app and verifies that a failed rebuild preserves the signed bundle |
 | `bash Tests/test.sh --offline` | Local audio, sleep timer, resume, queue recovery, schedule parsing, favourites and pagination without BBC requests or FFmpeg |
 | `bash Tests/test.sh` | Series rules, live rewind, playback and two short temporary recordings |

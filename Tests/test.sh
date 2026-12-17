@@ -1,9 +1,18 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
+usage() { echo "Usage: bash Tests/test.sh [--offline | --verify]" >&2; exit 2; }
+[[ $# -le 1 ]] || usage
 case "${1:-}" in
     ""|--offline) ;;
-    *) echo "Usage: bash Tests/test.sh [--offline]" >&2; exit 2 ;;
+    --verify)
+        python3 -B Tests/Stations.py
+        bash Tests/test.sh --offline
+        bash Tests/build.sh
+        echo "Mac offline verification passed"
+        exit 0
+        ;;
+    *) usage ;;
 esac
 dir=$(mktemp -d)
 trap 'rm -rf -- "$dir"' EXIT
