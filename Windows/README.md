@@ -38,12 +38,19 @@ This independent preview uses the BBC worldwide streams. It covers live listenin
 
 ## Development
 
-To build from source, install the [.NET 10 SDK for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0). Download and extract the [preview branch source](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/codex/windows-preview.zip). Open PowerShell in the folder containing `Stations.txt` and run
+To try the latest changes since Preview 2.2, build Relay from `main`.
+
+1. Install the [.NET 10 SDK for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0).
+2. [Download the source ZIP](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/main.zip) and extract the whole archive. The Windows project also uses `Stations.txt` and `Assets\Relay.png` from the project root.
+3. Open PowerShell in the folder containing `Stations.txt`. Run the following commands to check the source, build Relay and start it. The first build downloads dependencies.
 
 ```powershell
+dotnet run --project Windows/Checks
 dotnet publish Windows -c Release -o Windows/bin/preview
 .\Windows\bin\preview\Relay.exe
 ```
+
+To move the app to another Windows x64 PC, copy the entire `Windows\bin\preview` folder. It includes the station list, .NET runtime and VLC libraries.
 
 ### Tests
 
