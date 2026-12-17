@@ -340,19 +340,23 @@ enum BBC {
         feedRequests[station.id] = token
         updateFeed(station.id,page:firstPage,request:token)
     }
-    private var lastPageIDs = [String]()
+    private var seenPages = Set<Set<String>>()
     @Published private(set) var repeatedPage = false
 
     func apply(_ page:BBC.Page, more:Bool) {
-        if !more { episodes = []; nextOffset = 0; firstPage = page }
+        if !more {
+            episodes = []
+            nextOffset = 0
+            firstPage = page
+            seenPages.removeAll()
+        }
         var ids = Set(episodes.map(\.id))
         let additions = page.data.filter { ids.insert($0.id).inserted }
         nextOffset += page.rowCount
         episodes += additions
         total = max(page.total,nextOffset)
-        let pageIDs = page.data.map(\.id)
-        repeatedPage = more && !pageIDs.isEmpty && pageIDs == lastPageIDs && nextOffset < total
-        lastPageIDs = pageIDs
+        let pageIDs = Set(page.data.map(\.id))
+        repeatedPage = !pageIDs.isEmpty && !seenPages.insert(pageIDs).inserted && nextOffset < total
         canLoadMore = !pageIDs.isEmpty && nextOffset < total && !repeatedPage
     }
     @Published var busy = false
@@ -511,6 +515,7 @@ enum BBC {
         section = .results
         selection = show
         firstPage = nil
+        seenPages.removeAll()
         series = []
         episodes = []
         total = 0
