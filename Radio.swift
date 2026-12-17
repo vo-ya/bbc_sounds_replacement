@@ -241,7 +241,7 @@ extension Show.Programme {
     typealias Resolver = @MainActor (Listing) async throws -> URL
     private var playlistResolver: Resolver = BBC.stream
     func playNext() {
-        guard let next = upNext.first else { return }
+        guard let next = upNext.first, resolving != next.id else { return }
         listen(next,then:upNext.dropFirst(),resolve:playlistResolver)
     }
     func stopAfterCurrent() {
@@ -255,7 +255,8 @@ extension Show.Programme {
     func listen(_ item:Listing, container:String? = nil, fromBeginning:Bool = false,
                 then remaining:ArraySlice<Listing> = [],
                 resolve:@escaping Resolver = BBC.stream) {
-        stopAfterCurrent()
+        // Keep the playing queue until play() successfully switches sources.
+        if player.currentItem == nil { stopAfterCurrent() }
         let cancelOnly = resolving == item.id
         cancelStreamRequest()
         if cancelOnly { return }
@@ -857,7 +858,7 @@ extension Show.Programme {
                     reachedEnd = true
                     checkpoint()
                     wantsPlay = false
-                    if !upNext.isEmpty {
+                    if !upNext.isEmpty && requestedEpisode == nil {
                         player.replaceCurrentItem(with:nil)
                         episode = nil
                         episodeContainer = nil

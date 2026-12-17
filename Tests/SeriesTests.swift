@@ -325,6 +325,7 @@ actor ScheduleProbe {
         transition?.resume(returning:audioURL)
         await queuedRequest?.value
         precondition(playlistRadio.player.currentItem == nil && !playlistRadio.wantsPlay && playlistRadio.resolving == nil)
+        precondition(playlistRadio.upNext.isEmpty)
         playlistRadio.playAll(Array(list.dropFirst())) { episode in
             if episode.id == "gamma" { played.append(episode.id) }
             return audioURL
@@ -338,8 +339,21 @@ actor ScheduleProbe {
         playlistRadio.playAll(list) { _ in audioURL }
         await playlistRadio.streamRequest?.value
         let uninterrupted = playlistRadio.player.currentItem
+        playlistRadio.listen(item) { _ in audioURL }
+        playlistRadio.listen(item) { _ in audioURL }
+        precondition(playlistRadio.resolving == nil && playlistRadio.upNext.count == 2)
+        playlistRadio.listen(item) { _ in throw URLError(.timedOut) }
+        await playlistRadio.streamRequest?.value
+        precondition(playlistRadio.player.currentItem === uninterrupted && playlistRadio.wantsPlay)
+        precondition(playlistRadio.upNext.map(\.id) == ["beta","gamma"])
+        playlistRadio.listen(item) { _ in audioURL }
+        await playlistRadio.streamRequest?.value
+        precondition(playlistRadio.episode?.id == item.id && playlistRadio.upNext.isEmpty)
+        playlistRadio.playAll(list) { _ in audioURL }
+        await playlistRadio.streamRequest?.value
+        let currentBeforeStop = playlistRadio.player.currentItem
         playlistRadio.stopAfterCurrent()
-        precondition(playlistRadio.upNext.isEmpty && playlistRadio.player.currentItem === uninterrupted && playlistRadio.wantsPlay)
+        precondition(playlistRadio.upNext.isEmpty && playlistRadio.player.currentItem === currentBeforeStop && playlistRadio.wantsPlay)
         playlistRadio.playAll(list) { _ in audioURL }
         await playlistRadio.streamRequest?.value
         playlistRadio.play(file:audioURL)
