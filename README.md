@@ -1,11 +1,164 @@
 <div align="center">
   <img src="Assets/Relay.png" width="104" alt="Relay icon">
   <h1>Relay</h1>
-  <p>Listen to BBC radio outside the UK on macOS or try the Windows preview.</p>
-  <p><a href="#windows-preview">Windows setup</a> · <a href="#macos-setup">macOS setup</a> · <a href="#features">Features</a> · <a href="#development">Development</a></p>
+  <p>Listen to BBC radio outside the UK. Tune in live, rewind up to six hours or start a programme from the beginning.</p>
+  <p><a href="#macos-setup">Set up on Mac</a> · <a href="#windows-preview">Download for Windows</a> · <a href="#features">Compare features</a> · <a href="#mac-keyboard-shortcuts">Shortcuts</a> · <a href="#development">Development</a></p>
 </div>
 
-Relay uses the BBC’s worldwide streams and public programme listings. You need an internet connection. No BBC account, VPN or local server is required.
+Relay plays [13 live stations](Stations.txt) using the BBC’s worldwide streams. Streaming requires an internet connection. You can listen without a BBC account, VPN or local server.
+
+On Mac, [find episodes on demand](#on-demand) and [build a playlist](#saved-episodes) to stream later. For offline listening, [record a broadcast](#recordings) from the live guide.
+
+## macOS setup
+
+You’ll need **macOS 14 or later** and Apple’s **Command Line Tools**. If the tools are missing, run `xcode-select --install` in Terminal and wait for the installation to finish.
+
+1. [Download the Mac source ZIP](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/main.zip) and extract it in Finder.
+2. In Terminal, type `cd` followed by a space. Drag the extracted folder containing `build.sh` into Terminal and press Return.
+3. Build and open the app.
+
+```sh
+bash build.sh
+open Relay.app
+```
+
+The build creates a locally signed `Relay.app` in the source folder for your Mac’s architecture. You can move it to Applications. To update, quit Relay after any recordings finish, build the latest source and replace your previous copy.
+
+Choose a station in the sidebar and click **Listen live**. Relay remembers the selected station and opens silently on the next launch. You only need FFmpeg if you want to [record broadcasts](#recordings).
+
+## Features
+
+| Feature | macOS | Windows Preview 2.2 |
+| --- | --- | --- |
+| Live radio, pause and rewind | 13 stations, up to six hours | 13 stations, up to six hours |
+| Programme guide in local time | Recent, current and upcoming | Recent and current |
+| Mini player | Menu bar or floating window | System tray or floating window |
+| Following | Latest on-demand episode per show | Latest broadcast within the rewind window |
+| On-demand search and favourite stations | Yes | No |
+| Saved episode playlists, resume and playback speed | Yes | No |
+| One-off and series recordings | With FFmpeg | No |
+
+The BBC determines how far back you can rewind and which episodes are available in your region. International streams sometimes carry different programmes, particularly during sports coverage.
+
+## Live radio on macOS
+
+![Relay playing BBC 6 Music from 13 minutes behind live, with the schedule and rewind timeline visible](docs/screenshots/live.png)
+
+- **Catch the beginning.** Click **From start** for the current show, or choose a recent programme under **Listen again**. Playback continues into the next broadcast. Drag the timeline or skip 30 seconds at a time. **Go Live** returns to the current broadcast.
+- **Browse while listening.** Selecting a station changes the guide. Click the programme title in the bottom player to return to the station you’re hearing. Control-click a station and choose **Pin station to top** to put it first in both players.
+- **Search the guide.** Type words from the title or subtitle into **Find a show** in any order. You can leave out accents. Click a title for its synopsis and broadcast times. When the BBC links a series, you can follow it or choose **Browse episodes**.
+- **Plan ahead.** **Coming up** covers the rest of today and the next BBC broadcast day. Times use your Mac’s time zone. Click the refresh arrow beside the local time or press **⌘R** to update the listings while keeping your search.
+
+## Menu bar mini player
+
+Click the waveform in the menu bar for quick controls. Choose **Mini player** in the sidebar or click the pin in the menu bar player to keep a floating window above other apps. Closing the main window leaves playback and scheduled recordings running.
+
+<img src="docs/screenshots/mini-player.png" width="344" alt="Relay mini player paused on BBC Radio 4 with the timeline, Go Live button, playback controls and volume slider">
+
+- Click the station or source name to switch live stations. When you rewind, the player shows the programme you’re hearing and displays the delay once you’re at least 30 seconds behind.
+- Click the heart to follow a linked show or the bookmark to save the current on-demand episode. Both players share volume, mute and playback speed settings.
+- Choose **Sleep** here or **Sleep timer** in the sidebar to pause after 15, 30 or 60 minutes. Click the stop time to **Add 15 minutes** or **Cancel timer**. For radio, **End of programme** pauses at the end of the show you’re hearing, even after rewinding. Recordings continue.
+- Choose **Show Relay** to reopen the main window. During a recording, click the recording count to open the queue. **Quit Relay** exits the app.
+
+## On demand
+
+Open **On demand** with **⌘2**. Search for a show or episode and press Return, or open **Stations** to browse a wider directory than the live sidebar. Click an episode to play or pause it. For its summary and availability, Control-click the episode and choose **Episode Details**, or click its title in the bottom player.
+
+| To keep track of | Choose | Where to find it |
+| --- | --- | --- |
+| A show’s latest episode | **Follow** beside the show | **Following** |
+| Recent episodes from a station | **Add favourite** on the station’s episode list | **Favourites** |
+| An individual episode | The bookmark beside the episode | **Saved** |
+| A local audio file | **Save**, **Schedule** or **Record series** in the live guide | [**Recordings**](#recordings) |
+
+### Saved episodes
+
+**Saved** keeps bookmarks on this Mac. Relay streams the audio when you play it, so an expired or region-restricted episode may become unavailable.
+
+1. Bookmark two or more episodes and open **On demand → Saved**.
+2. Use the up/down menu beside an episode to move it. Clear the search field if the menu is hidden.
+3. Choose **Play all** to play the list in its current order. To play a selection, use **Find saved episodes** and choose **Play matches** when at least two episodes match.
+
+Check **Up next** to see what’s queued. Choose **Skip to next** to advance or **Stop after this episode** to finish the current one. Starting another source clears the sequence.
+
+### Following and favourite stations
+
+**Following** opens at launch when you follow at least one show. Click a show title to browse its episodes or **Following** beside it to unfollow. If an update fails, Relay shows the last known listing when available. **Retry** updates just that show. To record future broadcasts, choose **Record series** in the live guide.
+
+For several stations at once, open **On demand → Favourites → Choose stations**. Star the stations you want, click **Done**, then **Fetch**. Relay remembers your choices. **Edit favourites** changes the selection.
+
+**Fetch** loads up to 30 listings per station and previews the first three. Choose **All episodes** to browse further. **Filter loaded episodes** searches the pages you’ve opened. **Load more episodes** keeps the filter. Use **Refresh** to update all favourites or **Retry** beside a station that failed.
+
+<details>
+<summary>See Following, Favourites and episode browsing on Mac</summary>
+
+![Latest episodes from three followed shows](docs/screenshots/following.png)
+
+![Recent programmes from BBC Radio Scotland and Radio 1 with Edit favourites and Refresh controls](docs/screenshots/favourites.png)
+
+![Four episodes of Radio 1’s Chillest Show with Sian Eleri, with BICEP Chill Mix playing](docs/screenshots/episodes.png)
+
+</details>
+
+### Resume and playback speed
+
+Relay remembers your place in streamed episodes and local recordings. Click an item to resume or choose **Resume at → Play from Beginning** to restart. **Forget Position** clears the saved time without starting playback. Items within two seconds of the end restart from the beginning.
+
+Click **1×** in either player to choose a speed from 0.75× to 2×. The remaining listening time adjusts to your speed. Live and rewound radio always play at normal speed.
+
+## Recordings
+
+Install FFmpeg with [Homebrew](https://brew.sh/) using `brew install ffmpeg`, then refresh **Recordings** with the arrow beside **Open in Finder**. Only record where permitted.
+
+**Keep Relay running and your Mac awake until the broadcast finishes.** You can close the main window. Relay cannot wake the Mac, and quitting during a recording can leave it incomplete.
+
+| To record | In the live guide |
+| --- | --- |
+| A recent or current broadcast | Choose **Listen again → Save** while the scheduled start is still available |
+| An upcoming broadcast | Choose **Coming up → Schedule** |
+| Future episodes of a show | Choose **Record series** beside the programme, then select how many episodes to keep |
+
+### Manage the queue
+
+Open **Recordings** with **⌘3** to check upcoming saves, active recordings and how much disk space the queue needs. The queue survives restarts. If you miss a start, Relay can still save the programme while its start remains in the rewind window.
+
+Relay checks schedules every ten minutes. A one-off recording follows revised times when the broadcast and episode IDs stay the same. Series subscriptions match the station and series ID, falling back to the show title when needed. Relay skips episode IDs it has already recorded. Inconsistent BBC listings can cause missed or duplicate recordings.
+
+- **Cancel** skips one airing. You can also open **In queue** in the guide and choose **Cancel this airing** before recording starts.
+- **Unsubscribe** stops future automatic saves. An active recording finishes as a one-off, and existing files stay in place.
+- **Keep all** retains every automatic save. With a limit of **7, 14 or 30** episodes, Relay moves older recordings from that subscription to the Mac’s Trash after the next successful automatic save. Manual saves are excluded.
+
+### Play and manage files
+
+Relay writes M4A files to `~/Music/Relay` at roughly 145 MB per hour. New files include the episode title, programme, station and broadcast time. Both players show the embedded title when available and the filename otherwise. Completed files play offline.
+
+Click **Saved** beside a recorded programme in the guide, or use **Find a recording** to search filenames in **Recordings**. Click the folder icon beside a file to reveal it in Finder. Relay checks for changes when you return to the app. The refresh arrow also rescans the folder.
+
+## Mac keyboard shortcuts
+
+With Relay active, use the **Go** and **Playback** menus or these shortcuts.
+
+| Shortcut | Action |
+| --- | --- |
+| **⌘1** / **⌘2** / **⌘3** | Open the live guide, On demand or Recordings |
+| **⌘R** | Refresh the visible live guide |
+| **⌥⌘P** | Play or pause |
+| **⌥⌘←** / **⌥⌘→** | Skip back or forward 30 seconds |
+| **⌥⌘L** | Return to live radio |
+| **⌥⌘↑** / **⌥⌘↓** | Raise or lower Relay’s volume |
+| **⌥⌘U** | Mute or unmute |
+| **⌥⌘.** | Stop playback and save your place. Scheduled recordings continue. |
+
+## Troubleshooting on Mac
+
+| Symptom | What to try |
+| --- | --- |
+| The schedule is missing or out of date | Press **⌘R** or choose **Retry**. **Listen live** still works when only the guide is unavailable. |
+| Playback stopped unexpectedly | Check your connection. If the player shows **Retry playback**, press Play to try the same source again. |
+| A programme’s start is outside the rewind window | Search for the episode under **On demand**. |
+| Relay can’t find FFmpeg | Refresh **Recordings** after installation. Relay checks `/opt/homebrew/bin/ffmpeg` and `/usr/local/bin/ffmpeg`. |
+| A save failed | Check the reason in **Recordings**. Choose **Retry** while the start is still available. The error stays visible until you dismiss it or quit. |
+| A file is missing from Recordings | Check that the file is a nonempty M4A in `~/Music/Relay`, clear the filename filter and refresh. |
 
 ## Windows preview
 
@@ -29,141 +182,29 @@ Click **Mini player** in the sidebar or click Relay’s icon in the system tray 
 
 See the [Windows guide](Windows/README.md) for playback controls, testing and build instructions.
 
-## macOS setup
-
-You’ll need macOS 14 or later. If you don’t have Apple’s Command Line Tools, open Terminal, run `xcode-select --install` and wait for installation to finish.
-
-1. [Download the source ZIP](https://github.com/vo-ya/bbc_sounds_replacement/archive/refs/heads/main.zip) and double-click it in Finder to extract it.
-2. Open Terminal, type `cd` followed by a space, drag the extracted folder containing `build.sh` into Terminal and press Return.
-3. Run these commands to build and open Relay.
-
-```sh
-bash build.sh
-open Relay.app
-```
-
-The build creates a locally signed `Relay.app` for your Mac’s architecture. You can drag it into Applications. For recording, install FFmpeg with [Homebrew](https://brew.sh/) using `brew install ffmpeg`. Playback works without FFmpeg.
-
-Choose **Mini player** in the sidebar to open a floating window, or click the waveform in the macOS menu bar for the [mini player](#menu-bar-mini-player).
-
-## Features
-
-| Feature | macOS | Windows Preview 2.2 |
-| --- | --- | --- |
-| 13 live stations, pause and resume | Yes | Yes |
-| Rewind up to six hours and replay recent programmes | Yes | Yes |
-| Programme times in your local time zone | Yes | Yes |
-| Mini player | Menu bar | System tray |
-| Following | Latest on-demand episodes | Latest broadcast within the rewind window |
-| Upcoming schedule | Yes | No |
-| On-demand search and favourite stations | Yes | No |
-| One-off and series recordings | With FFmpeg | No |
-
-The BBC controls programme availability and the length of the rewind window. The screenshots and controls below show the Mac app.
-
-## Live radio on macOS
-
-![Relay playing BBC 6 Music from 13 minutes behind live, with the schedule and rewind timeline visible](docs/screenshots/live.png)
-
-Choose a station in the sidebar and press **Listen live**. To catch the beginning of a show already on air, choose **From start**. You can keep listening while browsing another station. Relay remembers your selected station and opens silently.
-
-- Control-click a station and choose **Pin station to top** to put it first in the sidebar and the mini player’s station menu.
-- **Listen again** lists recent programmes. If the stream no longer includes a programme’s start, Relay warns you. Otherwise playback continues into the next broadcast.
-- **Coming up** shows scheduled programmes through the next BBC broadcast day. Relay displays times in your Mac’s time zone.
-- Click the refresh arrow beside the local time or press **⌘R** to update the guide. Your search and playback continue.
-- Click a title in the schedule for programme details. When the BBC links a series, you can follow it or browse its episodes.
-- **Find a show** matches words in any order across the programme title and episode subtitle. You can leave out accents.
-- **Go Live** returns to the current broadcast after rewinding. The timeline shows the delay when you’re at least 30 seconds behind. Use the timeline or the 30-second buttons to move through the stream.
-
-Use the Mac **Go** menu or press **⌘1** for the live guide, **⌘2** for On Demand or **⌘3** for Recordings. Browsing keeps the current audio playing.
-
-With Relay active, open **Playback** in the Mac menu bar or use **⌥⌘P** to play or pause, **⌥⌘←** and **⌥⌘→** to skip 30 seconds, and **⌥⌘L** to return to live radio. Choose **Playback → Stop** or press **⌥⌘.** to save your place and disconnect without cancelling recordings. Use **⌥⌘↑** and **⌥⌘↓** to adjust Relay’s volume and **⌥⌘U** to mute or unmute.
-
-## Menu bar mini player
-
-Click the waveform in the macOS menu bar to control Relay even when the main window is closed. The mini player shows the programme you’re listening to and its artwork when available. If nothing is playing, choose **Listen live** to start the selected station.
-
-![Relay mini player paused on BBC Radio 4 with the timeline, Go Live button, playback controls and volume slider](docs/screenshots/mini-player.png)
-
-Click the station or source name to switch to another live station. The waveform animates during playback, and the background picks up colours from the artwork.
-
-- Click the speaker to mute or unmute Relay. Both players share volume and mute settings across launches. Adjusting the volume above zero unmutes Relay.
-- Choose **Sleep** here or **Sleep timer** in the main sidebar to pause after 15, 30 or 60 minutes. For live radio, **End of programme** pauses when playback reaches the scheduled end of the show you’re hearing. Click the timer in either player to change or cancel it. **Add 15 minutes** extends a timed stop from its current deadline. Scheduled recordings continue.
-- Click the pin to keep a movable player above other windows. Click it again to unpin.
-- While listening on demand, click the bookmark to add or remove that episode from Saved.
-- Click the heart to follow or unfollow a show in **On demand → Following**. The heart appears when Relay can identify the series.
-- Pause or resume, drag the timeline, skip 30 seconds or adjust the volume. Once you’re at least 30 seconds behind live radio, the timeline shows the delay. **Go Live** returns to the current broadcast.
-
-Choose **Show Relay** to reopen the main window or **Quit Relay** to exit the app.
-
-## On demand
-
-Control-click an episode and choose **Episode Details** to read its summary and availability. During playback, click the title in the main player to open the same view.
-
-Click the bookmark beside an episode to add it to **On demand → Saved**. Click it again to remove it. Relay stores the listing on this Mac and streams the audio when you play it. BBC availability limits still apply.
-
-Type in **Find saved episodes** to narrow the list and choose **Play matches** to play the filtered selection.
-
-Use the arrows beside a saved episode to change its position. **Play all** uses the order at the time you start listening. Choose **Skip to next** to move on immediately. **Stop after this episode** leaves the current episode playing. Switching to another source stops the sequence.
-
-Relay remembers your place in episodes and local recordings on this Mac. It saves progress on pause, when switching items and during playback. Items within two seconds of the end restart from the beginning.
-
-Click an episode or recording to resume it. For items with a saved position, open **Resume at** beside the title and choose **Play from Beginning** to start over. **Forget Position** removes the saved time without starting playback.
-
-Click **1×** in either player to choose a speed from 0.75× to 2× for episodes and recordings. Relay remembers your choice. Live radio and rewound broadcasts always play at normal speed.
-
-Open **On demand → Choose stations**, star the stations you want and click **Done → Fetch**. Relay remembers your choices. It fetches listings only when requested and starts streaming audio when you press play.
-
-![On-demand favourites showing recent programmes from BBC Radio Scotland and Radio 1, with Edit favourites and Refresh controls](docs/screenshots/favourites.png)
-
-**Fetch** loads up to 30 listings per favourite and previews the first three. **All episodes** opens the list with more pages available. **Refresh** updates your selections together. If a station fails to refresh, its previous results stay visible. After restarting Relay, click **Fetch** to reload the listings.
-
-Search for a show and press **Follow** beside its title. Relay opens **Following** at launch once you follow a show. Click an episode to play it, click the show title to browse the full list, or click **Following** beside the title to unfollow. The list updates when opened and when you choose **Refresh**. Relay keeps the last known episode listing for each followed show on your Mac. Playback still requires a connection. Following a show does not schedule recordings.
-
-![Latest episodes from three followed shows](docs/screenshots/following.png)
-
-Browse **Stations** or enter a show name and press Return. Select a show for its episode list. **Filter loaded episodes** searches the show and episode titles on the pages already open. **Load more episodes** retrieves the next page and keeps the filter. Click an episode to play or pause it and use the timeline or 30-second controls to seek.
-
-![Four episodes of Radio 1’s Chillest Show with Sian Eleri, with BICEP Chill Mix playing](docs/screenshots/episodes.png)
-
-The on-demand directory covers more stations than the live sidebar. The BBC sets availability by episode. Some listings may be region-restricted or expired, and the international feed may substitute programming, especially during sports. Relay streams on-demand episodes without saving them.
-
-## Recordings
-
-**Keep Relay running and your Mac awake** through the end of the broadcast. You can close the main window and leave Relay in the menu bar. Relay cannot wake the Mac. Only record where permitted.
-
-| To record | Choose |
-| --- | --- |
-| A recent or current broadcast | **Listen again → Save** to capture the programme from its scheduled start |
-| An upcoming broadcast | **Coming up → Schedule** |
-| Future episodes of a show | **Record series** beside the programme, then choose a retention limit |
-
-Open **Recordings** to manage the queue, play completed files or reveal them in Finder. Relay saves M4A files in `~/Music/Relay` at roughly 145 MB per hour. New files include title, programme, station and broadcast time metadata. Both players show the recorded episode title when available and use the filename for untagged files. The queue survives restarts. A missed start can still be recovered while it remains in the rewind window.
-
-If a save fails, **Recordings** keeps the error until you dismiss it or quit. Choose **Retry** while the start is still available to schedule a one-off save.
-
-Use the refresh button in **Recordings** after moving files in Finder. If Relay can’t open the folder, resolve the folder error and click **Retry**.
-
-Use **Find a recording** to filter saved programmes by filename. The queue and series subscriptions stay visible. Click the × beside the search field to clear it.
-
-Relay checks recording schedules every ten minutes. A one-off recording follows revised times when the BBC keeps the same broadcast and episode IDs. Series subscriptions match the station and BBC programme identifier, falling back to the title when necessary. Relay skips previously recorded episode IDs. Schedule changes or inconsistent BBC metadata can cause missed or duplicate recordings.
-
-Choose **Keep all** or retain the latest **7, 14 or 30** episodes. After a successful automatic save, Relay moves older recordings from that subscription to the Mac’s Trash. Manual saves are excluded. **Cancel** skips one airing. In the guide, open **In queue** to cancel a future save or view Recordings. **Unsubscribe** stops future automatic recordings. A recording in progress finishes as a one-off, and saved files stay in place.
-
 ## Development
 
-For Windows, see [build instructions and tests](Windows/README.md#development). Start with `bash Tests/test.sh --verify` for the full offline Mac checks. The live checks use the internet. Playback tests run muted.
+From the project root, run `bash Tests/test.sh --verify` for the full offline Mac checks. This requires the Mac build tools and Python 3.9 or later. For Windows, see [build instructions and tests](Windows/README.md#development).
+
+### Offline Mac checks
 
 | Command | What it checks |
 | --- | --- |
-| `bash Tests/test.sh --verify` | All offline tests and signed app build checks in temporary folders. Requires Python 3.9 or later and the Mac build tools |
-| `bash Tests/build.sh` | Builds a temporary app and verifies that a failed rebuild preserves the signed bundle |
-| `bash Tests/test.sh --offline` | Local audio, sleep timer, resume, queue recovery, schedule parsing, favourites and pagination without BBC requests or FFmpeg |
-| `bash Tests/test.sh` | Series rules, live rewind, playback and two short temporary recordings |
-| `bash Tests/demand.sh` | Favourite selection, refresh, search, pagination, playback and seeking |
-| `python3 -B Tests/Stations.py` | Offline station check with simulated outages and malformed responses |
-| `SSL_CERT_FILE=/etc/ssl/cert.pem python3 check.py` | Live playlists, media segments and London-day schedules. Exits with a failure if any station fails |
-| `python3 Tests/coverage.py` | Up to ten on-demand listings per network until a one-second sample decodes |
+| `bash Tests/test.sh --verify` | All three checks below, including a signed build in a temporary folder |
+| `bash Tests/test.sh --offline` | Local playback, mini player, sleep timer, resume, recording queue, schedule parsing and catalogue |
+| `python3 -B Tests/Stations.py` | Simulated station outages and malformed responses |
+| `bash Tests/build.sh` | Signature verification, station list validation and preservation of the previous app after a failed rebuild |
+
+### Live Mac checks
+
+These tests contact BBC services. Playback runs muted.
+
+| Command | What it checks |
+| --- | --- |
+| `bash Tests/test.sh` | Live schedules, rewind, playback and two temporary recordings. Requires FFmpeg. |
+| `bash Tests/demand.sh` | Favourites, search, pagination, playback and seeking |
+| `SSL_CERT_FILE=/etc/ssl/cert.pem python3 check.py` | Each station’s playlist, one media segment and today’s schedule in London time. Exits with an error if any station fails. |
+| `python3 Tests/coverage.py` | Up to ten listings per network until FFmpeg decodes a one-second sample. Requires curl and FFmpeg. |
 
 The [live station list](Stations.txt) stores each service ID and stream pool. If a stream address changes, check the [community stream list](https://gist.github.com/bpsib/67089b959e4fa898af69fea59ad74bc3?permalink_comment_id=6431931), update the pool in the second column and rebuild.
 
