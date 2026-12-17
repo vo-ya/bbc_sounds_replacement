@@ -132,7 +132,7 @@ Relay checks schedules every ten minutes. A one-off recording follows revised ti
 
 Relay writes M4A files to `~/Music/Relay` at roughly 145 MB per hour. New files include the episode title, programme, station and broadcast time. Both players show the embedded title when available and the filename otherwise. Completed files play offline.
 
-Click **Saved** beside a recorded programme in the guide, or use **Find a recording** to search filenames in **Recordings**. Click the folder icon beside a file to reveal it in Finder. Relay checks for changes when you return to the app. The refresh arrow also rescans the folder.
+Click **Saved** beside a recorded programme in the guide, or use **Find a recording** to search filenames in **Recordings**. Use the sort menu beside the search field to choose **Newest first**, **Largest first** or **Filename**. Relay remembers your order. Click the folder icon beside a file to reveal it in Finder. Relay checks for changes when you return to the app. The refresh arrow also rescans the folder.
 
 ## Mac keyboard shortcuts
 

@@ -851,6 +851,20 @@ actor ScheduleProbe {
         radio.recordingQuery = "e"
         precondition(radio.matchingFiles.map(\.lastPathComponent) == ["News.M4A","Archive.m4a"])
         precondition(radio.fileDetails[radio.matchingFiles[0]]?.contains(" · ") == true)
+        try Data(count:2048).write(to:folder.appendingPathComponent("Archive.m4a"))
+        radio.refresh(in:folder)
+        radio.recordingOrder = .largest
+        precondition(radio.matchingFiles.map(\.lastPathComponent) == ["Archive.m4a","News.M4A"])
+        let reopenedFiles = Radio(preferences:prefs)
+        reopenedFiles.refresh(in:folder)
+        precondition(reopenedFiles.recordingOrder == .largest && reopenedFiles.files == radio.files)
+        radio.recordingQuery = "News"
+        radio.recordingOrder = .name
+        precondition(radio.matchingFiles.first?.lastPathComponent == "News.M4A")
+        radio.recordingQuery = ""
+        precondition(radio.matchingFiles.first?.lastPathComponent == "Archive.m4a")
+        radio.recordingOrder = .newest
+        precondition(radio.files.first?.lastPathComponent == "News.M4A")
         precondition(Show.recordingName(title:"News",pid:"abc") == "News - abc.m4a")
         for title in [".Hidden","A/B:C",String(repeating:"🎶",count:70)] {
             let filename = Show.recordingName(title:title,pid:"broadcast")

@@ -347,6 +347,15 @@ extension Show.Programme {
     func recording(for show:Show) -> URL? {
         recordingsByName[show.file.deletingPathExtension().lastPathComponent] ?? recordingsByPID[show.pid]
     }
+    enum RecordingOrder:String, CaseIterable {
+        case newest = "Newest first", largest = "Largest first", name = "Filename"
+    }
+    @Published var recordingOrder = RecordingOrder.newest {
+        didSet {
+            preferences.set(recordingOrder.rawValue,forKey:"recordingOrder")
+            sortRecordings()
+        }
+    }
     @Published var recordingQuery = "" { didSet { filterRecordings() } }
     private(set) var matchingFiles = [URL]()
     private func filterRecordings() {
@@ -509,6 +518,7 @@ extension Show.Programme {
             guard restoredPins.insert(id).inserted else { return nil }
             return Station.all.first { $0.id == id }
         }
+        recordingOrder = RecordingOrder(rawValue:preferences.string(forKey:"recordingOrder") ?? "") ?? .newest
         progress = Self.savedProgress(in:preferences)
         let speed = preferences.float(forKey:"playbackSpeed")
         if Self.playbackSpeeds.contains(speed) { playbackSpeed = speed }
@@ -625,10 +635,15 @@ extension Show.Programme {
             let date = file.date.map { $0.formatted() + " · " } ?? ""
             return date + ByteCountFormatter.string(fromByteCount:Int64(file.size),countStyle:.file)
         }
-        files = info.sorted {
+        sortRecordings()
+    }
+    private func sortRecordings() {
+        files = fileInfo.sorted {
+            if recordingOrder == .largest && $0.value.size != $1.value.size { return $0.value.size > $1.value.size }
             let lhs = $0.value.date ?? .distantPast
             let rhs = $1.value.date ?? .distantPast
-            return lhs == rhs ? $0.key.lastPathComponent < $1.key.lastPathComponent : lhs > rhs
+            if recordingOrder != .name && lhs != rhs { return lhs > rhs }
+            return $0.key.lastPathComponent.localizedStandardCompare($1.key.lastPathComponent) == .orderedAscending
         }.map(\.key)
     }
     private var guideRequest = UUID()

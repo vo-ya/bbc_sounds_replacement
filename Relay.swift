@@ -390,6 +390,9 @@ struct Home: View {
                     Text("Saved programmes").font(.title3.bold())
                     Spacer()
                     if !r.files.isEmpty || !r.recordingQuery.isEmpty {
+                        Picker("Sort recordings",selection:$r.recordingOrder) {
+                            ForEach(Radio.RecordingOrder.allCases,id:\.self) { order in Text(order.rawValue).tag(order) }
+                        }.labelsHidden().pickerStyle(.menu).buttonStyle(.bordered).fixedSize().help("Sort recordings")
                         TextField("Find a recording",text:$r.recordingQuery).textFieldStyle(.roundedBorder).frame(width:190)
                         if !r.recordingQuery.isEmpty {
                             Button { r.recordingQuery = "" } label: { Image(systemName:"xmark.circle.fill") }
