@@ -365,8 +365,10 @@ class Broadcast(Station station, List<Segment> parts, int index,
             // The player uses the MPEG-TS demuxer. A successful HTTP response can
             // still contain an error page or end in the middle of a packet.
             const int packet = 188;
-            if (bytes.Length < packet * 2 || bytes.Length % packet != 0 || bytes[0] != 0x47 || bytes[packet] != 0x47)
+            if (bytes.Length < packet * 2 || bytes.Length % packet != 0)
                 throw new HttpRequestException("Invalid audio segment.");
+            for (int offset = 0; offset < bytes.Length; offset += packet)
+                if (bytes[offset] != 0x47) throw new HttpRequestException("Missing MPEG-TS packet boundary.");
             return bytes;
         }, token);
         index++;

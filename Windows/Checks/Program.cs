@@ -92,6 +92,15 @@ var damaged = new Broadcast(stations[0], sample, 0, (url, _) =>
     });
 });
 Check((await damaged.Next(default)).SequenceEqual(TransportStream(2)) && payloads == 3, "Retry invalid segment bodies");
+var corruptTail = TransportStream(4).Concat(new byte[188]).ToArray();
+int replacedTail = 0;
+var damagedPacket = new Broadcast(stations[0], sample, 0, (url, _) =>
+{
+    Check(url == sample[0].Url, "Retry the segment with a missing packet boundary");
+    return Task.FromResult(++replacedTail == 1 ? corruptTail : TransportStream(5));
+});
+Check((await damagedPacket.Next(default)).SequenceEqual(TransportStream(5)) && replacedTail == 2,
+      "Corrupt later packets must not reach VLC");
 int invalid = 0;
 var broken = new Broadcast(stations[0], sample, 0, (_, _) =>
 {
@@ -240,7 +249,12 @@ if (args is ["--segment-vlc", var segmentPath])
     var fixture = File.ReadAllBytes(segmentPath);
     int reads = 0;
     var source = new Broadcast(stations[0], sample, 0,
-        (_, _) => Task.FromResult(++reads == 1 ? "<html>Offline</html>"u8.ToArray() : fixture),
+        (_, _) => Task.FromResult(++reads switch
+        {
+            1 => "<html>Offline</html>"u8.ToArray(),
+            2 => corruptTail,
+            _ => fixture
+        }),
         (_, _) => throw new IOException("End of fixture"));
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
     using var input = new AudioInput(source, timeout.Token);
@@ -251,7 +265,7 @@ if (args is ["--segment-vlc", var segmentPath])
     {
         Check(playback.Play(media), "Start local stream");
         while (playback.Time < 1000) await Task.Delay(100, timeout.Token);
-        Check(reads >= 2 && media.Statistics.DecodedAudio > 0, "Decode audio after rejected response");
+        Check(reads >= 3 && media.Statistics.DecodedAudio > 0, "Decode audio after rejected response");
         Console.WriteLine("VLC decoded the replacement segment.");
     }
     finally { timeout.Cancel(); playback.Stop(); }
