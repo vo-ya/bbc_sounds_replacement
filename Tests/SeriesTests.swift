@@ -314,6 +314,19 @@ actor ScheduleProbe {
         precondition(playlistRadio.episode?.id == "gamma" && playlistRadio.episodeContainer == "parent")
         precondition(playlistRadio.upNext.map(\.id) == ["beta"])
         playlistRadio.stopPlayback()
+        playlistRadio.playAll(list) { _ in audioURL }
+        await playlistRadio.streamRequest?.value
+        for _ in 0..<100 where playlistRadio.length == 0 { try await Task.sleep(for:.milliseconds(20)) }
+        playlistRadio.setSleepTimer(minutes:15)
+        playlistRadio.sleepAfterEpisode()
+        precondition(playlistRadio.sleepAtEpisodeEnd && playlistRadio.sleepDeadline == nil)
+        playlistRadio.seek(9.5)
+        for _ in 0..<100 where playlistRadio.wantsPlay {
+            try await Task.sleep(for:.milliseconds(25))
+            playlistRadio.tick()
+        }
+        precondition(!playlistRadio.wantsPlay && !playlistRadio.sleepAtEpisodeEnd && playlistRadio.upNext.isEmpty)
+        precondition(playlistRadio.episode?.id == "alpha" && playlistRadio.resolving == nil)
         var played = [String]()
         var transition: CheckedContinuation<URL,Never>?
         playlistRadio.playAll(list) { episode in
@@ -326,6 +339,9 @@ actor ScheduleProbe {
         playlistRadio.toggle()
         playlistRadio.tick()
         precondition(played == ["alpha"] && playlistRadio.upNext.count == 2)
+        playlistRadio.sleepAfterEpisode()
+        playlistRadio.setSleepTimer(minutes:nil)
+        precondition(!playlistRadio.sleepAtEpisodeEnd && playlistRadio.upNext.count == 2)
         playlistRadio.seek(9.4)
         playlistRadio.toggle()
         for _ in 0..<100 where played.count == 1 {

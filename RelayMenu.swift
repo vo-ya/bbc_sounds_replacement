@@ -35,13 +35,16 @@ struct SleepMenu: View {
     var compact = false
     var body: some View {
         let deadline = r.sleepDeadline.map(time)
-        let end = r.sleepProgrammeEnd != nil
+        let end = r.sleepAtEpisodeEnd || r.sleepProgrammeEnd != nil
+        let endLabel = r.sleepAtEpisodeEnd ? "End of episode" : "End of programme"
         Menu {
             ForEach([15,30,60],id:\.self) { minutes in
                 Button("\(minutes) minutes") { r.setSleepTimer(minutes:minutes) }
             }
             if r.programme(at:r.listeningDate) != nil {
                 Button("End of programme") { r.sleepAfterProgramme() }
+            } else if r.episode != nil && !r.upNext.isEmpty {
+                Button("End of episode") { r.sleepAfterEpisode() }
             }
             if deadline != nil {
                 Button("Add 15 minutes") { r.extendSleepTimer() }
@@ -50,9 +53,9 @@ struct SleepMenu: View {
                 Button("Cancel timer") { r.setSleepTimer(minutes:nil) }
             }
         } label: {
-            Label(end ? (compact ? "At end" : "End of programme") : deadline.map { compact ? $0 : "Sleep at " + $0 } ?? (compact ? "Sleep" : "Sleep timer"),systemImage:"moon.fill")
+            Label(end ? (compact ? "At end" : endLabel) : deadline.map { compact ? $0 : "Sleep at " + $0 } ?? (compact ? "Sleep" : "Sleep timer"),systemImage:"moon.fill")
         }.menuStyle(.borderlessButton).fixedSize().help("Sleep timer")
-            .accessibilityLabel("Sleep timer").accessibilityValue(end ? "End of programme" : deadline ?? "Off")
+            .accessibilityLabel("Sleep timer").accessibilityValue(end ? endLabel : deadline ?? "Off")
     }
 }
 

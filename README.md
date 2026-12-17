@@ -57,7 +57,7 @@ Click the waveform in the menu bar for quick controls. Choose **Mini player** in
 
 - Click the station or source name to switch live stations. When you rewind, the player shows the programme you’re hearing and displays the delay once you’re at least 30 seconds behind.
 - Click the heart to follow a linked show or the bookmark to save the current on-demand episode. Both players share volume, mute and playback speed settings.
-- Choose **Sleep** here or **Sleep timer** in the sidebar to pause after 15, 30 or 60 minutes. Click the stop time to **Add 15 minutes** or **Cancel timer**. For radio, **End of programme** pauses at the end of the show you’re hearing, even after rewinding. Recordings continue.
+- Choose **Sleep** here or **Sleep timer** in the sidebar to pause after 15, 30 or 60 minutes. Click the stop time to **Add 15 minutes** or **Cancel timer**. For radio, **End of programme** pauses at the end of the show you’re hearing, even after rewinding. In a playlist, **End of episode** stops the sequence when the current episode finishes. Cancelling before the end keeps the queue. Recordings continue.
 - Choose **Show Relay** to reopen the main window. During a recording, click the recording count to open the queue. **Quit Relay** exits the app.
 
 ## On demand

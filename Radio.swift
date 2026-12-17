@@ -255,6 +255,7 @@ extension Show.Programme {
         listen(next,then:upNext.dropFirst(),resolve:playlistResolver)
     }
     func stopAfterCurrent() {
+        sleepAtEpisodeEnd = false
         upNext = []
         playlistResolver = BBC.stream
     }
@@ -801,12 +802,19 @@ extension Show.Programme {
     }
     @Published private(set) var sleepDeadline: Date?
     @Published private(set) var sleepProgrammeEnd: Date?
+    @Published private(set) var sleepAtEpisodeEnd = false
+    func sleepAfterEpisode() {
+        guard episode != nil, !upNext.isEmpty else { return }
+        setSleepTimer(minutes:nil)
+        sleepAtEpisodeEnd = true
+    }
     func sleepAfterProgramme() {
         guard let show = programme(at:listeningDate) else { return }
         sleepDeadline = nil
         sleepProgrammeEnd = show.end
     }
     func setSleepTimer(minutes:Int?) {
+        sleepAtEpisodeEnd = false
         sleepProgrammeEnd = nil
         sleepDeadline = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
     }
@@ -894,7 +902,9 @@ extension Show.Programme {
                     reachedEnd = true
                     checkpoint()
                     wantsPlay = false
-                    if !upNext.isEmpty && requestedEpisode == nil {
+                    if sleepAtEpisodeEnd {
+                        stopAfterCurrent()
+                    } else if !upNext.isEmpty && requestedEpisode == nil {
                         player.replaceCurrentItem(with:nil)
                         episode = nil
                         episodeContainer = nil
