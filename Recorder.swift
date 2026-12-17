@@ -92,12 +92,35 @@ enum Recorder {
         guard let ffmpeg = executable else {
             throw failure("Install FFmpeg with Homebrew to record.")
         }
+        for attempt in 0...1 {
+            try Task.checkCancellation()
+            if try await capture(show,seconds:seconds,ffmpeg:ffmpeg) { return true }
+            // Refetch the rolling playlist and recalculate the index before retrying.
+            if attempt == 0 { try await Task.sleep(for:.seconds(1)) }
+        }
+        throw failure("Incomplete recording. Retry while the programme is still available.")
+    }
+
+    static func interrupted(_ log:String) -> Bool {
+        let text = log.lowercased()
+        if text.contains("403 forbidden") || text.contains("401 unauthorized") { return false }
+        return ["connection reset by peer","stream ends prematurely","connection timed out"].contains { text.contains($0) }
+    }
+
+    // Only a recognised transfer interruption permits a fresh capture.
+    private static func capture(_ show:Show,seconds:Double,ffmpeg:String) async throws -> Bool {
         let lines = try await playlist(show.station.url)
         let point = try startPoint(lines,at:show.start)
         let tmp = show.file.deletingLastPathComponent().appendingPathComponent(".\(UUID()).m4a")
         defer { try? FileManager.default.removeItem(at:tmp) }
         let process = Process()
         process.executableURL = URL(fileURLWithPath:ffmpeg)
+        let log = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to:log,options:.withoutOverwriting)
+        defer { try? FileManager.default.removeItem(at:log) }
+        let errors = try FileHandle(forUpdating:log)
+        defer { try? errors.close() }
+        process.standardError = errors
         process.arguments = ["-nostdin","-loglevel","error","-rw_timeout","30000000",
             "-live_start_index",String(point.index),"-i",show.station.url.absoluteString,
             "-ss",String(point.skip),"-t",String(seconds),"-map","0:a:0",
@@ -107,6 +130,9 @@ enum Recorder {
             do { try process.run() } catch { continuation.resume(throwing:error) }
         }
         guard code == 0, await completeAudio(tmp,seconds:seconds) else {
+            try errors.seek(toOffset:0)
+            let output = try errors.read(upToCount:16384) ?? Data()
+            if interrupted(String(decoding:output,as:UTF8.self)) { return false }
             throw failure("Incomplete recording. Retry while the programme is still available.")
         }
         try FileManager.default.moveItem(at:tmp,to:show.file)

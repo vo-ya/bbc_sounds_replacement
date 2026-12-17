@@ -21,6 +21,10 @@ actor ScheduleProbe {
         precondition(Radio.liveDelay(length:7200,position:30) == "1:59:30 behind live")
         let origin = ISO8601DateFormatter().date(from:"2026-01-01T00:00:00Z")!
         let playlist = ["#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z","#EXTINF:4,","a.ts","#EXTINF:8,","b.ts","#EXTINF:6,","c.ts"]
+        precondition(Recorder.interrupted("IO error: Connection reset by peer"))
+        precondition(Recorder.interrupted("Stream ends prematurely at 42"))
+        precondition(!Recorder.interrupted("HTTP error 403 Forbidden. Connection reset by peer"))
+        precondition(!Recorder.interrupted("No space left on device"))
         let stream = Station.all[0].url
         for status in [403,503] {
             var attempts = 0
