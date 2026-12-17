@@ -159,7 +159,8 @@ For Windows, see [build instructions and tests](Windows/README.md#development). 
 | `bash Tests/test.sh --offline` | Local audio, sleep timer, resume, queue recovery, schedule parsing, favourites and pagination without BBC requests or FFmpeg |
 | `bash Tests/test.sh` | Series rules, live rewind, playback and two short temporary recordings |
 | `bash Tests/demand.sh` | Favourite selection, refresh, search, pagination, playback and seeking |
-| `SSL_CERT_FILE=/etc/ssl/cert.pem python3 check.py` | Live playlists, media segments and schedules |
+| `python3 -B Tests/Stations.py` | Offline station check with simulated outages and malformed responses |
+| `SSL_CERT_FILE=/etc/ssl/cert.pem python3 check.py` | Live playlists, media segments and London-day schedules. Exits with a failure if any station fails |
 | `python3 Tests/coverage.py` | Up to ten on-demand listings per network until a one-second sample decodes |
 
 The [live station list](Stations.txt) stores each service ID and stream pool. If a stream address changes, check the [community stream list](https://gist.github.com/bpsib/67089b959e4fa898af69fea59ad74bc3?permalink_comment_id=6431931), update the pool in the second column and rebuild.
