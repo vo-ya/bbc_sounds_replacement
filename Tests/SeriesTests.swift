@@ -250,7 +250,15 @@ actor ScheduleProbe {
         radio.tick(at:now.addingTimeInterval(1000))
         precondition(radio.player.rate > 0)
         radio.setSleepTimer(minutes:30)
-        radio.tick(at:radio.sleepDeadline!)
+        let originalDeadline = radio.sleepDeadline!
+        radio.extendSleepTimer(at:originalDeadline.addingTimeInterval(-1))
+        precondition(radio.sleepDeadline == originalDeadline.addingTimeInterval(900))
+        radio.tick(at:originalDeadline)
+        precondition(radio.wantsPlay && radio.player.rate > 0)
+        let extendedDeadline = radio.sleepDeadline!
+        radio.extendSleepTimer(at:extendedDeadline)
+        radio.tick(at:extendedDeadline)
+        radio.extendSleepTimer()
         precondition(!radio.wantsPlay && radio.player.rate == 0 && radio.sleepDeadline == nil)
         radio.toggle()
         radio.tick(at:now.addingTimeInterval(2000))
@@ -424,7 +432,8 @@ actor ScheduleProbe {
         replay.shows = [bedtime]
         replay.pending = bedtime.start
         replay.sleepAfterProgramme()
-        precondition(replay.sleepProgrammeEnd == bedtime.end)
+        replay.extendSleepTimer()
+        precondition(replay.sleepProgrammeEnd == bedtime.end && replay.sleepDeadline == nil)
         replay.pending = nil
         replay.tick(at:now)
         precondition(replay.wantsPlay && replay.sleepProgrammeEnd == bedtime.end)

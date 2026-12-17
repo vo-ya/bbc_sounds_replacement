@@ -774,6 +774,11 @@ extension Show.Programme {
         sleepDeadline = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
     }
 
+    func extendSleepTimer(at instant:Date = Date()) {
+        guard let deadline = sleepDeadline, deadline > instant else { return }
+        sleepDeadline = deadline.addingTimeInterval(15 * 60)
+    }
+
     private func playbackFailed(_ reason:String) {
         if requestedEpisode == nil {
             if let local {

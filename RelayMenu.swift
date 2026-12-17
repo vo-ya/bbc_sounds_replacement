@@ -43,6 +43,9 @@ struct SleepMenu: View {
             if r.programme(at:r.listeningDate) != nil {
                 Button("End of programme") { r.sleepAfterProgramme() }
             }
+            if deadline != nil {
+                Button("Add 15 minutes") { r.extendSleepTimer() }
+            }
             if deadline != nil || end {
                 Button("Cancel timer") { r.setSleepTimer(minutes:nil) }
             }
