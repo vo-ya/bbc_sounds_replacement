@@ -126,6 +126,16 @@ extension Home {
             let visible = catalogue.matchingEpisodes
             return ScrollView {
                 LazyVStack(alignment:.leading,spacing:14) {
+                    if catalogue.selection == nil {
+                        Text("Results for “" + catalogue.searchTerm + "”").font(.headline)
+                            .foregroundStyle(.secondary).lineLimit(2).help(catalogue.searchTerm)
+                        if let error = catalogue.error {
+                            HStack {
+                                Text(error)
+                                Button("Retry") { catalogue.load() }.foregroundStyle(orange)
+                            }
+                        }
+                    }
                     if !catalogue.series.isEmpty {
                         Text("Shows").font(.title2.bold())
                         ForEach(catalogue.series) { show in
@@ -148,29 +158,29 @@ extension Home {
                         }
                         Divider()
                     }
-                    HStack {
-                        Text(catalogue.selection?.1 ?? "Episodes").font(.title2.bold())
-                        Spacer()
-                        if let show = catalogue.selection, !show.0.hasPrefix("network:") {
-                            followButton(show.0,show.1)
+                    if let show = catalogue.selection {
+                        HStack {
+                            Text(show.1).font(.title2.bold())
+                            Spacer()
+                            if !show.0.hasPrefix("network:") { followButton(show.0,show.1) }
                         }
+                    } else if !visible.isEmpty {
+                        Text("Episodes").font(.title2.bold())
                     }
-                    if !catalogue.episodes.isEmpty {
-                        if catalogue.selection != nil {
-                            HStack {
-                                Text("\(catalogue.episodes.count) loaded · \(catalogue.total) listed · Availability varies by region").foregroundStyle(.secondary)
-                                Spacer()
-                                TextField("Filter loaded episodes",text:$catalogue.episodeFilter)
-                                    .textFieldStyle(.roundedBorder).frame(width:200)
-                                if !catalogue.episodeFilter.isEmpty {
-                                    Button { catalogue.episodeFilter = "" } label: { Image(systemName:"xmark.circle.fill") }
-                                        .accessibilityLabel("Clear episode filter")
-                                }
+                    if !catalogue.episodes.isEmpty && catalogue.selection != nil {
+                        HStack {
+                            Text("\(catalogue.episodes.count) loaded · \(catalogue.total) listed · Availability varies by region").foregroundStyle(.secondary)
+                            Spacer()
+                            TextField("Filter loaded episodes",text:$catalogue.episodeFilter)
+                                .textFieldStyle(.roundedBorder).frame(width:200)
+                            if !catalogue.episodeFilter.isEmpty {
+                                Button { catalogue.episodeFilter = "" } label: { Image(systemName:"xmark.circle.fill") }
+                                    .accessibilityLabel("Clear episode filter")
                             }
-                            if visible.isEmpty {
-                                Text("No matches in the loaded episodes.").foregroundStyle(.secondary)
-                            }
-                        } else { Text("Matching episodes").foregroundStyle(.secondary) }
+                        }
+                        if visible.isEmpty {
+                            Text("No matches in the loaded episodes.").foregroundStyle(.secondary)
+                        }
                     }
                     ForEach(visible) { item in
                         episodeRow(item,container:catalogue.selection?.0)
@@ -179,8 +189,10 @@ extension Home {
                     if catalogue.busy {
                         ProgressView().controlSize(.small).frame(maxWidth:.infinity)
                     } else if let error = catalogue.error {
-                        Text(error)
-                        Button("Retry") { catalogue.load(more:catalogue.retryMore) }.foregroundStyle(orange)
+                        if catalogue.selection != nil {
+                            Text(error)
+                            Button("Retry") { catalogue.load(more:catalogue.retryMore) }.foregroundStyle(orange)
+                        }
                     } else if catalogue.episodes.isEmpty {
                         Text("No episodes found. Try a different show or search term.").foregroundStyle(.secondary)
                     } else if catalogue.repeatedPage {
@@ -189,7 +201,7 @@ extension Home {
                         Button("Load more episodes") { catalogue.load(more:true) }.foregroundStyle(orange).padding(.vertical)
                     }
                 }
-            }.id(catalogue.selection?.0 ?? "search")
+            }.id(catalogue.selection?.0 ?? "search-" + catalogue.searchTerm)
     }
 
     func artwork(_ item:Listing,width:CGFloat) -> some View {

@@ -221,7 +221,9 @@ actor SampleLoader {
         await browsing.request?.value
         browsing.open(("one","First"))
         precondition(browsing.canReturn)
+        browsing.query = "Draft"
         browsing.backToResults()
+        precondition(browsing.searchTerm == "First" && browsing.query == "Draft")
         await browsing.request?.value
         precondition(queries == ["First"] && browsing.error == nil && !browsing.busy)
         precondition(browsing.series.map(\.id) == ["one"] && browsing.episodes.map(\.id) == ["one"])

@@ -345,7 +345,7 @@ enum BBC {
     @Published var error: String?
     private(set) var request: Task<Void,Never>?
     private(set) var retryMore = false
-    private var searchTerm = ""
+    private(set) var searchTerm = ""
     private var previousResults: (series:[Listing], episodes:[Listing])?
     var canReturn: Bool { previousResults != nil }
 
