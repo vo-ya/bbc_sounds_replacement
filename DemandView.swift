@@ -330,5 +330,8 @@ extension Home {
                 }
             }
         }.task { await catalogue.refreshShows() }
+            .onChange(of:catalogue.followed.map(\.id)) { previous,current in
+                if current.count > previous.count { Task { await catalogue.loadAddedShows(since:previous) } }
+            }
     }
 }

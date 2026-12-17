@@ -324,6 +324,25 @@ actor SampleLoader {
         let retryCount = await single.calls
         precondition(retryCount == 1 && library.followingErrors.count == 7 && !library.followingErrors.contains(retryID))
         precondition(library.latest[retryID]?.id == item.id && library.latest["1"]?.id == more.id)
+        let ids = library.followed.map(\.id)
+        let additions = RefreshProbe()
+        let inProgress = Task {
+            await library.refreshShows { id in
+                _ = try await additions.load()
+                return BBC.Page(total:1,data:[item])
+            }
+        }
+        for _ in 0..<100 where !library.refreshing { try await Task.sleep(for:.milliseconds(5)) }
+        library.toggleShow("added",title:"New")
+        await library.loadAddedShows(since:ids)
+        await inProgress.value
+        let additionsCount = await additions.calls
+        precondition(additionsCount == 9 && library.latest["added"]?.id == item.id)
+        library.toggleShow("added",title:"New")
+        library.toggleShow("idle",title:"New")
+        await library.loadAddedShows(since:ids) { _ in BBC.Page(total:1,data:[item]) }
+        precondition(library.latest["idle"]?.id == item.id)
+        library.toggleShow("idle",title:"New")
         let probe = RefreshProbe()
         await library.refreshShows { _ in try await probe.load() }
         let peak = await probe.peak

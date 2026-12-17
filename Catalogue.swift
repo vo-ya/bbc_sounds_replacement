@@ -258,6 +258,17 @@ enum BBC {
         defaults.set(try? JSONEncoder().encode(followed),forKey:"followedShows")
     }
 
+    private var pendingShows: ArraySlice<String> = []
+    func loadAddedShows(since previous:[String],
+                        loader:@escaping @Sendable (String) async throws -> BBC.Page = {
+        try await BBC.episodes($0,offset:0)
+    }) async {
+        let old = Set(previous)
+        for show in followed where !old.contains(show.id) {
+            if refreshing { pendingShows.append(show.id) }
+            else { await refreshShows(only:show.id,loader:loader) }
+        }
+    }
     private func saveLatest() {
         defaults.set(try? JSONEncoder().encode(latest),forKey:"latestFollowedEpisodes")
     }
@@ -275,10 +286,10 @@ enum BBC {
                 saveLatest()
             }
         }
-        var pending = ids.makeIterator()
+        pendingShows = ids[...]
         await withTaskGroup(of:(String,BBC.Page?).self) { group in
-            func enqueue() {
-                if let id = pending.next() {
+            @MainActor func enqueue() {
+                if let id = pendingShows.popFirst() {
                     group.addTask { (id,try? await loader(id)) }
                 }
             }
