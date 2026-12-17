@@ -671,8 +671,12 @@ actor ScheduleProbe {
         booking.subscriptions = []
         booking.schedule(first)
         booking.schedule(first)
+        booking.active.insert(first.id)
+        booking.cancel(first)
         precondition(booking.queue.count == 1)
-        booking.jobs = []
+        booking.active.remove(first.id)
+        booking.cancel(first)
+        precondition(booking.queue.isEmpty)
         booking.shows = [first]
         booking.subscribe(first,limit:0)
         booking.schedule(first)

@@ -119,6 +119,7 @@ extension Radio {
         subscriptions.remove(at:index)
     }
     func cancel(_ show:Show) {
+        guard !active.contains(show.id) else { return }
         jobs.removeAll { $0.id == show.id }
         if let index = subscriptions.firstIndex(where: { $0.id == show.seriesID }) {
             var item = subscriptions[index]

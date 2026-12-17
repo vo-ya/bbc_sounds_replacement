@@ -277,10 +277,20 @@ struct Home: View {
                                         .background(.white.opacity(0.1),in:Capsule())
                                 }.help(pause ? "Pause recording" : "Play recording")
                                     .accessibilityLabel((pause ? "Pause recording of " : "Play recording of ") + show.title)
+                            } else if queued {
+                                let active = r.active.contains(show.id)
+                                Menu {
+                                    Button("Show in Recordings") { r.openRecordings() }
+                                    if !active {
+                                        Button("Cancel this airing") { r.cancel(show) }
+                                    }
+                                } label: {
+                                    Text(active ? "● Recording" : "In queue").foregroundStyle(active ? orange : .white)
+                                }.menuStyle(.borderlessButton).fixedSize()
                             } else {
-                                Button(queued ? "In queue" : r.upcoming ? "Schedule" : "Save") {
+                                Button(r.upcoming ? "Schedule" : "Save") {
                                     if accepted { r.schedule(show) } else { r.confirm = show }
-                                }.disabled(queued).padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.1),in:Capsule())
+                                }.padding(.horizontal,12).padding(.vertical,7).background(.white.opacity(0.1),in:Capsule())
                             }
                         }.padding(.vertical,11)
                         Divider()
