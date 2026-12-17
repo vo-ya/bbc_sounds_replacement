@@ -22,6 +22,7 @@ sealed class AudioInput(Broadcast source, CancellationToken token) : MediaInput
                 data = source.Next(token).GetAwaiter().GetResult();
                 offset = 0;
             }
+            if (token.IsCancellationRequested) return 0;
             int n = (int)Math.Min(length, data.Length - offset);
             Marshal.Copy(data, offset, buffer, n);
             offset += n;

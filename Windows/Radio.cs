@@ -326,7 +326,12 @@ static class Radio
         for (int attempt = 0; ; attempt++)
         {
             token.ThrowIfCancellationRequested();
-            try { return await request(); }
+            try
+            {
+                var result = await request();
+                token.ThrowIfCancellationRequested();
+                return result;
+            }
             catch (Exception error) when (attempt < 2 && !token.IsCancellationRequested &&
                 (error is TaskCanceledException || error is HttpRequestException http &&
                 (http.StatusCode == null || (int)http.StatusCode >= 500 || (int)http.StatusCode == 408)))

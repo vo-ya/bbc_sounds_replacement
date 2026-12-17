@@ -80,6 +80,35 @@ var retry = new Broadcast(stations[0], sample, 0, (url, _) =>
     return Task.FromResult(TransportStream((byte)(url == sample[0].Url ? 1 : 2)));
 });
 Check((await retry.Next(default))[1] == 1 && (await retry.Next(default))[1] == 2 && requests == 3, "Retry without skipping");
+using (var cancelled = new CancellationTokenSource())
+{
+    var late = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var switched = new Broadcast(stations[0], sample, 0, (_, _) =>
+    {
+        started.TrySetResult();
+        return late.Task;
+    });
+    using var input = new AudioInput(switched, cancelled.Token);
+    var buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal(32);
+    System.Runtime.InteropServices.Marshal.WriteByte(buffer, 0x55);
+    var read = Task.Run(() => input.Read(buffer, 32));
+    try
+    {
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        cancelled.Cancel();
+        late.SetResult(TransportStream(7));
+        Check(await read == 0 && System.Runtime.InteropServices.Marshal.ReadByte(buffer) == 0x55,
+              "Never deliver data from a cancelled station to the native buffer");
+    }
+    finally
+    {
+        cancelled.Cancel();
+        late.TrySetCanceled();
+        await read;
+        System.Runtime.InteropServices.Marshal.FreeHGlobal(buffer);
+    }
+}
 int payloads = 0;
 var damaged = new Broadcast(stations[0], sample, 0, (url, _) =>
 {
