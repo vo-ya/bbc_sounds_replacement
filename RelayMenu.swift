@@ -250,6 +250,7 @@ struct RelayMenu: View {
                 } else {
                     PlaybackSpeedMenu(r:r)
                     Spacer()
+                    if let left = r.timeLeft { Text(left); Spacer() }
                     Text(r.length > 0 ? elapsed(r.length) : "–:––")
                 }
             }.font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)

@@ -467,10 +467,11 @@ struct Home: View {
                         Text(r.live ? time(r.clock.addingTimeInterval(-r.position)) : "0:00")
                         Spacer()
                         if let drag = r.drag {
-                            Text(r.live ? time(r.clock.addingTimeInterval(drag-r.position)) : elapsed(drag)).foregroundStyle(orange)
+                            let target = r.live ? time(r.clock.addingTimeInterval(drag-r.position)) : elapsed(drag)
+                            Text(target + (r.timeLeft.map { " · " + $0 } ?? "")).foregroundStyle(orange)
                         } else if let delay = r.liveDelay {
                             Text(delay).foregroundStyle(orange)
-                        }
+                        } else if let left = r.timeLeft { Text(left) }
                         Spacer()
                         Text(r.live ? time(r.clock.addingTimeInterval(r.length-r.position)) : elapsed(r.length))
                     }.font(.caption).foregroundStyle(.secondary)

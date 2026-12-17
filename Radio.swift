@@ -445,6 +445,14 @@ extension Show.Programme {
     var liveDelay: String? {
         live ? Self.liveDelay(length:length,position:drag ?? position) : nil
     }
+    static func timeLeft(length:Double,position:Double,speed:Float) -> String? {
+        guard length.isFinite, length > 0, position.isFinite, speed.isFinite, speed > 0 else { return nil }
+        let remaining = max(0,length - max(0,position)) / Double(speed)
+        return elapsed(ceil(remaining)) + " left"
+    }
+    var timeLeft: String? {
+        live ? nil : Self.timeLeft(length:length,position:drag ?? position,speed:playbackSpeed)
+    }
     var spokenPosition: String {
         guard length > 0 else { return "Unavailable" }
         let value = drag ?? position

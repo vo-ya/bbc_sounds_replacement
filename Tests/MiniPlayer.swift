@@ -4,6 +4,10 @@ import AVFoundation
 @main struct MiniPlayerTests {
     @MainActor static func main() async throws {
         _ = NSApplication.shared
+        precondition(Radio.timeLeft(length:3660,position:60,speed:2) == "30:00 left")
+        precondition(Radio.timeLeft(length:3660,position:60,speed:0.75) == "1:20:00 left")
+        precondition(Radio.timeLeft(length:30,position:40,speed:1) == "0:00 left")
+        precondition(Radio.timeLeft(length:0,position:0,speed:1) == nil)
         let suite = "MiniTests." + UUID().uuidString
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
