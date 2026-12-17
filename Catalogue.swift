@@ -360,7 +360,7 @@ enum BBC {
     private(set) var request: Task<Void,Never>?
     private(set) var retryMore = false
     private(set) var searchTerm = ""
-    private var previousResults: (series:[Listing], episodes:[Listing])?
+    private var previousResults: (term:String, series:[Listing], episodes:[Listing])?
     var canReturn: Bool { previousResults != nil }
 
     @Published var picking = false
@@ -471,8 +471,9 @@ enum BBC {
     }
 
     func search() {
-        searchTerm = query.trimmingCharacters(in:.whitespacesAndNewlines)
-        if searchTerm.isEmpty { cancelLoad(); section = home } else { open(nil) }
+        let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !term.isEmpty else { cancelLoad(); section = home; return }
+        open(nil,term:term)
     }
     func cancelLoad() {
         request?.cancel()
@@ -487,6 +488,7 @@ enum BBC {
         request?.cancel()
         self.previousResults = nil
         selection = nil
+        searchTerm = previousResults.term
         series = previousResults.series
         episodes = previousResults.episodes
         total = episodes.count
@@ -496,12 +498,16 @@ enum BBC {
         error = nil
         busy = false
     }
-    func open(_ show:(String,String)?) {
-        if let show, section == .results, selection == nil, series.contains(where:{ $0.id == show.0 }) {
-            previousResults = (series,episodes)
+    func open(_ show:(String,String)?, term:String? = nil) {
+        if section == .results, selection == nil,
+           show == nil || series.contains(where:{ $0.id == show?.0 }) {
+            if !series.isEmpty || !episodes.isEmpty {
+                previousResults = (searchTerm,series,episodes)
+            }
         } else {
             previousResults = nil
         }
+        if let term { searchTerm = term }
         section = .results
         selection = show
         firstPage = nil
@@ -544,6 +550,7 @@ enum BBC {
                 } else {
                     let hits = try await findShows(searchTerm)
                     try Task.checkCancellation()
+                    previousResults = nil
                     series = hits.series
                     episodes = hits.episodes
                     total = episodes.count

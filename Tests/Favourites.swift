@@ -240,6 +240,17 @@ actor SampleLoader {
         browsing.load()
         await browsing.request?.value
         precondition(queries.count == 2 && browsing.error != nil && browsing.series.count == 1)
+        browsing.query = "Broken"
+        browsing.search()
+        await browsing.request?.value
+        precondition(browsing.error != nil && browsing.canReturn)
+        browsing.backToResults()
+        precondition(browsing.query == "Broken" && browsing.searchTerm == "First" && browsing.series.first?.id == "one")
+        browsing.query = "Cancelled"
+        browsing.search()
+        browsing.cancelLoad()
+        precondition(browsing.section == .results && browsing.searchTerm == "First" && !browsing.busy)
+        precondition(browsing.episodes.map(\.id) == ["one"] && queries == ["First","First","Broken"])
         browsing.section = .following
         browsing.open(("one","First"))
         browsing.request?.cancel()
