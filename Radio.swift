@@ -313,11 +313,24 @@ extension Show.Programme {
             return terms.allSatisfy { name.localizedStandardContains($0) }
         }
     }
+    private(set) var queue = [Show]()
+    private var queuedIDs = Set<String>()
+    func isQueued(_ show:Show) -> Bool { queuedIDs.contains(show.id) }
+    private func updateQueue() {
+        queue = (jobs + subscriptions.flatMap(\.pending)).sorted { $0.start < $1.start }
+        queuedIDs = Set(queue.map(\.id))
+    }
     @Published var jobs = [Show]() {
-        didSet { preferences.set(try? JSONEncoder().encode(jobs),forKey:"queue") }
+        didSet {
+            updateQueue()
+            preferences.set(try? JSONEncoder().encode(jobs),forKey:"queue")
+        }
     }
     @Published var subscriptions = [Subscription]() {
-        didSet { preferences.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions") }
+        didSet {
+            updateQueue()
+            preferences.set(try? JSONEncoder().encode(subscriptions),forKey:"subscriptions")
+        }
     }
     struct RecordingFailure: Identifiable {
         let job: Show
@@ -475,6 +488,7 @@ extension Show.Programme {
             }
             return item
         }
+        updateQueue()
         if automaticUpdates { watchRecordings() }
     }
 

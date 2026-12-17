@@ -93,14 +93,13 @@ extension Subscription {
 }
 
 extension Radio {
-    var queue: [Show] { (jobs + subscriptions.flatMap(\.pending)).sorted { $0.start < $1.start } }
     var estimatedBytes: Int64 {
         // 320 kbit/s audio copied directly into the M4A container.
         let seconds = queue.reduce(0.0) { $0 + max(0,$1.end.timeIntervalSince($1.start)) }
         return Int64(exactly:(seconds * 40_000).rounded(.up)) ?? Int64.max
     }
     func schedule(_ show:Show) {
-        guard !active.contains(show.id), !queue.contains(where:{ $0.id == show.id }) else { return }
+        guard !active.contains(show.id), !isQueued(show) else { return }
         if recording(for:show) != nil || FileManager.default.fileExists(atPath:show.file.path) { refresh() }
         failedRecordings.removeAll { $0.id == show.id }
         guard recording(for:show) == nil else { return }
@@ -174,7 +173,7 @@ extension Radio {
         if !Task.isCancelled { recordingScheduleFailures = failures }
     }
     func canRetry(_ job:Show) -> Bool {
-        job.start > now.addingTimeInterval(-21480) && !active.contains(job.id) && !queue.contains { $0.id == job.id }
+        job.start > now.addingTimeInterval(-21480) && !active.contains(job.id) && !isQueued(job)
     }
     func retryRecording(_ job:Show) {
         guard canRetry(job), failedRecordings.contains(where:{ $0.id == job.id }) else { return }

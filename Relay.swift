@@ -266,7 +266,7 @@ struct Home: View {
                                 }.lineLimit(1).multilineTextAlignment(.leading).contentShape(Rectangle())
                             }.help(show.title + " · Programme details").accessibilityHint("Show programme details")
                             Spacer()
-                            let queued = r.queue.contains { $0.id == show.id }
+                            let queued = r.isQueued(show)
                             seriesMenu(show)
                             if let saved = r.recording(for:show) {
                                 let pause = r.local == saved && r.wantsPlay
