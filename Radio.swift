@@ -250,6 +250,11 @@ extension Show.Programme {
         if let series { copy.container = .init(id:series) }
         upNext = [copy] + upNext.filter { $0.id != item.id }
     }
+    func removeQueuedEpisode(_ id:String) {
+        guard resolving == nil, let index = upNext.firstIndex(where:{ $0.id == id }) else { return }
+        upNext.remove(at:index)
+        if upNext.isEmpty { stopAfterCurrent() }
+    }
     func playNext() {
         guard let next = upNext.first, resolving != next.id else { return }
         listen(next,then:upNext.dropFirst(),resolve:playlistResolver)

@@ -83,6 +83,8 @@ extension Home {
                         HStack {
                             Text("Up next · " + next.title).lineLimit(1).help(next.title)
                             Spacer()
+                            Menu("Queue (\(r.upNext.count))") { queuedEpisodes }
+                                .menuStyle(.borderlessButton).fixedSize().disabled(r.resolving != nil)
                             Button { r.playNext() } label: {
                                 Label("Skip to next",systemImage:"forward.end.fill")
                             }.fixedSize().foregroundStyle(orange)
@@ -120,6 +122,14 @@ extension Home {
             }
         }.padding(26).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
             .task { await catalogue.directory() }
+    }
+
+    var queuedEpisodes: some View {
+        ForEach(r.upNext) { item in
+            Button { r.removeQueuedEpisode(item.id) } label: {
+                Label("Remove “" + item.title + "”",systemImage:"minus.circle")
+            }
+        }
     }
 
     var catalogueResults: some View {

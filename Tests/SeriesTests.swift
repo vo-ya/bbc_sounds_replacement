@@ -326,6 +326,21 @@ actor ScheduleProbe {
         await playlistRadio.streamRequest?.value
         precondition(playlistRadio.episode?.id == "gamma" && playlistRadio.episodeContainer == "parent")
         precondition(playlistRadio.upNext.map(\.id) == ["beta"])
+        playlistRadio.sleepAfterEpisode()
+        playlistRadio.removeQueuedEpisode("beta")
+        precondition(playlistRadio.upNext.isEmpty && !playlistRadio.sleepAtEpisodeEnd && playlistRadio.wantsPlay)
+        playlistRadio.stopPlayback()
+        catalogue.toggleSaved(list[1])
+        playlistRadio.playAll(list) { _ in audioURL }
+        await playlistRadio.streamRequest?.value
+        let sourceBeforeRemoval = playlistRadio.player.currentItem
+        playlistRadio.removeQueuedEpisode("alpha")
+        playlistRadio.removeQueuedEpisode("beta")
+        precondition(playlistRadio.upNext.map(\.id) == ["gamma"] && catalogue.savedEpisodes.first?.id == "beta")
+        precondition(playlistRadio.player.currentItem === sourceBeforeRemoval && playlistRadio.wantsPlay)
+        playlistRadio.playNext()
+        await playlistRadio.streamRequest?.value
+        precondition(playlistRadio.episode?.id == "gamma" && playlistRadio.upNext.isEmpty)
         playlistRadio.stopPlayback()
         playlistRadio.playAll(list) { _ in audioURL }
         await playlistRadio.streamRequest?.value
