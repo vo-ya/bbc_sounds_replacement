@@ -57,12 +57,19 @@ sealed class ReplayLookup
 sealed class FollowingLibrary(string path)
 {
     bool unreadable, needsBackup;
+    string? snapshot;
 
     public List<FollowedShow> Load()
     {
-        if (!File.Exists(path)) return [];
+        if (!File.Exists(path))
+        {
+            snapshot = null;
+            unreadable = needsBackup = false;
+            return [];
+        }
         unreadable = true;
-        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        snapshot = File.ReadAllText(path);
+        using var doc = JsonDocument.Parse(snapshot);
         var entries = new List<FollowedShow>();
         foreach (var row in doc.RootElement.EnumerateArray())
         {
@@ -83,12 +90,20 @@ sealed class FollowingLibrary(string path)
     {
         if (unreadable) throw new InvalidDataException("Following file needs recovery.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        // Serialise the comparison and replacement across Relay instances.
+        using var gate = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                                        FileShare.None, 1, FileOptions.DeleteOnClose);
+        var current = File.Exists(path) ? File.ReadAllText(path) : null;
+        if (current != snapshot)
+            throw new InvalidDataException("Following changed in another window. Restart Relay to load the latest list.");
         var temp = path + "." + Guid.NewGuid() + ".tmp";
         try
         {
-            File.WriteAllText(temp, JsonSerializer.Serialize(entries));
+            var saved = JsonSerializer.Serialize(entries);
+            File.WriteAllText(temp, saved);
             if (needsBackup) File.Copy(path, path + "." + Guid.NewGuid() + ".bak");
-            File.Move(temp, path, true);
+            File.Move(temp, path, snapshot != null);
+            snapshot = saved;
             needsBackup = false;
         }
         finally { File.Delete(temp); }

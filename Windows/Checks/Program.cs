@@ -208,6 +208,15 @@ try
     Check(volume.Read() == 0, "Clamp invalid volume");
     var library = new FollowingLibrary(path);
     library.Save([new("radio", "brand", "Show")]);
+    var secondWindow = new FollowingLibrary(path);
+    var stale = secondWindow.Load();
+    library.Save([new("radio", "brand", "Show"), new("radio", "new", "Second")]);
+    var newest = File.ReadAllText(path);
+    try { secondWindow.Save(stale); throw new Exception("Overwrote another instance's follows"); }
+    catch (InvalidDataException) { }
+    Check(File.ReadAllText(path) == newest, "Keep newer changes to Following");
+    Check(secondWindow.Load().Count == 2, "Reload newer changes");
+    secondWindow.Save(stale);
     var valid = File.ReadAllText(path);
     File.WriteAllText(path, "[null,{},42," + valid.Substring(1));
     var recovered = library.Load();

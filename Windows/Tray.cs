@@ -180,6 +180,7 @@ public partial class MainWindow
             followed = updated;
             Update();
         }
+        catch (InvalidDataException error) { MessageBox.Show(error.Message, "Relay"); }
         catch (Exception) { MessageBox.Show("Could not save your followed shows.", "Relay"); }
     }
 
