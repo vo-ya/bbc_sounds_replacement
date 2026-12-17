@@ -345,6 +345,26 @@ actor ScheduleProbe {
         playlistRadio.play(file:audioURL)
         precondition(playlistRadio.upNext.isEmpty)
         playlistRadio.player.pause()
+        let retryList = try ["local-test","second","third"].map { id in
+            try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"\#(id)","titles":{"primary":"Saved"}}"#.utf8))
+        }
+        var attempts = [String]()
+        playlistRadio.playAll(retryList) { episode in
+            attempts.append(episode.id)
+            return audioURL
+        }
+        await playlistRadio.streamRequest?.value
+        NotificationCenter.default.post(name:AVPlayerItem.failedToPlayToEndTimeNotification,
+                                        object:playlistRadio.player.currentItem!)
+        for _ in 0..<100 where playlistRadio.retry == nil { try await Task.sleep(for:.milliseconds(10)) }
+        precondition(playlistRadio.retry != nil)
+        playlistRadio.playOrPause()
+        await playlistRadio.streamRequest?.value
+        precondition(playlistRadio.episode?.id == "local-test" && playlistRadio.upNext.map(\.id) == ["second","third"])
+        playlistRadio.playNext()
+        await playlistRadio.streamRequest?.value
+        precondition(attempts == ["local-test","local-test","second"] && playlistRadio.upNext.first?.id == "third")
+        playlistRadio.stopPlayback()
         let scrubbing = Radio(preferences:prefs)
         var delayed: CheckedContinuation<URL,Never>?
         scrubbing.listen(item) { _ in await withCheckedContinuation { delayed = $0 } }

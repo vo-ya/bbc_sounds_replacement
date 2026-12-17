@@ -785,7 +785,11 @@ extension Show.Programme {
                 retry = PlaybackRetry(title:local.deletingPathExtension().lastPathComponent,source:"Recording") { $0.play(file:local) }
             } else if let episode {
                 let series = episodeContainer
-                retry = PlaybackRetry(title:episode.title,source:"On demand") { $0.listen(episode,container:series) }
+                let remaining = upNext
+                let resolve = playlistResolver
+                retry = PlaybackRetry(title:episode.title,source:"On demand") {
+                    $0.listen(episode,container:series,then:remaining,resolve:resolve)
+                }
             } else if let playing {
                 retry = PlaybackRetry(title:playing.name,source:"Live radio") { $0.play(playing) }
             }
