@@ -161,7 +161,7 @@ sealed class SleepTimer
     }
 }
 
-record Segment(DateTimeOffset Start, Uri Url);
+record Segment(DateTimeOffset Start, Uri Url, TimeSpan Duration);
 
 static class Radio
 {
@@ -311,11 +311,13 @@ static class Radio
         var parts = new List<Segment>();
         DateTimeOffset? start = null;
         var duration = TimeSpan.Zero;
+        bool gap = false;
         foreach (var raw in body.Split('\n'))
         {
             var line = raw.Trim();
             if (line.StartsWith("#EXT-X-PROGRAM-DATE-TIME:"))
                 start = DateTimeOffset.Parse(line[(line.IndexOf(':') + 1)..], CultureInfo.InvariantCulture);
+            else if (line == "#EXT-X-GAP") gap = true;
             else if (line.StartsWith("#EXTINF:"))
                 duration = TimeSpan.FromSeconds(double.Parse(line[8..].Split(',')[0], CultureInfo.InvariantCulture));
             else if (line.Length > 0 && line[0] != '#')
@@ -323,7 +325,8 @@ static class Radio
                 var url = new Uri(playlist, line);
                 if (start == null || duration <= TimeSpan.Zero || url.Scheme != "https" || url.Host != playlist.Host)
                     throw new InvalidDataException("Unexpected BBC stream format.");
-                parts.Add(new(start.Value, url));
+                if (!gap) parts.Add(new(start.Value, url, duration));
+                gap = false;
                 start += duration;
                 duration = TimeSpan.Zero;
             }
@@ -362,8 +365,12 @@ static class Radio
     public static double RewindMinutes(List<Segment> parts, DateTimeOffset now) =>
         Math.Clamp((now - parts[0].Start).TotalMinutes, 0, 360);
 
-    public static bool CanStart(List<Segment> parts, DateTimeOffset? target, bool requireStart) =>
-        !requireStart || target == null || target >= parts[0].Start;
+    public static bool CanStart(List<Segment> parts, DateTimeOffset? target, bool requireStart)
+    {
+        if (!requireStart || target == null) return true;
+        var part = parts[Position(parts, target)];
+        return target >= part.Start && target < part.Start + part.Duration;
+    }
 
     public static int Position(List<Segment> parts, DateTimeOffset? target) =>
         target == null ? Math.Max(0, parts.Count - 3) :

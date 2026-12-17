@@ -30,6 +30,25 @@ a.ts
 b.ts
 """);
 var boundary = DateTimeOffset.Parse("2026-01-03T00:00:05.400Z");
+var gapped = Radio.Parse(stations[0].Playlist, """
+#EXTM3U
+#EXT-X-PROGRAM-DATE-TIME:2026-01-02T23:59:59Z
+#EXTINF:6.4,
+a.ts
+#EXTINF:6.4,
+#EXT-X-GAP
+missing.ts
+#EXT-X-PROGRAM-DATE-TIME:2026-01-03T00:00:20Z
+#EXTINF:6.4,
+b.ts
+""");
+var afterGap = DateTimeOffset.Parse("2026-01-03T00:00:20Z");
+Check(!Radio.CanStart(gapped, boundary, true), "Do not replay a missing segment");
+Check(!Radio.CanStart(gapped, afterGap.AddSeconds(-1), true), "Do not replay across a timestamp gap");
+Check(Radio.CanStart(gapped, boundary.AddMilliseconds(-1), true) && Radio.CanStart(gapped, afterGap, true),
+      "Both sides of the gap remain playable");
+Check(gapped.Count == 2 && gapped[Radio.Position(gapped, afterGap)].Url.AbsolutePath.EndsWith("/b.ts"),
+      "Omit unavailable segment URLs");
 var originalCulture = CultureInfo.CurrentCulture;
 try
 {
@@ -149,7 +168,7 @@ try { await denied.Next(default); } catch (System.Net.Http.HttpRequestException)
 try { await denied.Next(new CancellationToken(true)); } catch (OperationCanceledException) { }
 Check(requests == 1, "No retry for denied or cancelled streams");
 int refreshes = 0;
-var nextSegment = new Segment(boundary.AddSeconds(6.4), new Uri(stations[0].Playlist, "c.ts"));
+var nextSegment = new Segment(boundary.AddSeconds(6.4), new Uri(stations[0].Playlist, "c.ts"), TimeSpan.FromSeconds(6.4));
 var rolling = new Broadcast(stations[0], sample, 1,
     (url, _) => Task.FromResult(TransportStream((byte)(url == nextSegment.Url ? 3 : 2))),
     (_, _) =>

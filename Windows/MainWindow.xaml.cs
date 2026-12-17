@@ -132,7 +132,7 @@ public partial class MainWindow : Window
             if (!Radio.CanStart(parts, target, requireStart))
             {
                 Stop();
-                Status.Text = "Programme start outside the available rewind window.";
+                Status.Text = "Programme start unavailable in the rewind stream. If the show just began, try again shortly.";
                 MessageBox.Show(Status.Text, "Relay");
                 return;
             }
