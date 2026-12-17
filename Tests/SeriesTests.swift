@@ -300,6 +300,20 @@ actor ScheduleProbe {
         let list = try ["alpha","beta","gamma"].map { id in
             try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"\#(id)","titles":{"primary":"Show"}}"#.utf8))
         }
+        playlistRadio.queueNext(list[1])
+        precondition(playlistRadio.upNext.isEmpty)
+        playlistRadio.playAll(list) { _ in audioURL }
+        await playlistRadio.streamRequest?.value
+        let currentSource = playlistRadio.player.currentItem
+        playlistRadio.queueNext(list[0])
+        playlistRadio.queueNext(list[2])
+        playlistRadio.queueNext(list[2],series:"parent")
+        precondition(playlistRadio.player.currentItem === currentSource && playlistRadio.upNext.map(\.id) == ["gamma","beta"])
+        playlistRadio.playNext()
+        await playlistRadio.streamRequest?.value
+        precondition(playlistRadio.episode?.id == "gamma" && playlistRadio.episodeContainer == "parent")
+        precondition(playlistRadio.upNext.map(\.id) == ["beta"])
+        playlistRadio.stopPlayback()
         var played = [String]()
         var transition: CheckedContinuation<URL,Never>?
         playlistRadio.playAll(list) { episode in

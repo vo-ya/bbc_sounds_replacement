@@ -226,7 +226,10 @@ extension Home {
         let label = (saved ? "Remove from saved episodes, " : "Save episode, ") + item.title
         return HStack(spacing:12) {
             episodeButton(item,current:current,series:series)
-                .contextMenu { Button("Episode Details") { catalogue.inspect(item,series:series) } }
+                .contextMenu {
+                    Button("Episode Details") { catalogue.inspect(item,series:series) }
+                    playNextButton(item,series:series)
+                }
                 .accessibilityAction(named:Text("Episode details")) { catalogue.inspect(item,series:series) }
                 .help("Control-click for episode details")
             if r.resolving != item.id, let position = r.resumePosition(.episode(item.id)) {
@@ -238,6 +241,15 @@ extension Home {
                 Image(systemName:saved ? "bookmark.fill" : "bookmark")
                     .font(.title3).foregroundStyle(saved ? orange : .secondary).frame(width:28,height:32)
             }.accessibilityLabel(label).help(label)
+        }
+    }
+
+    @ViewBuilder func playNextButton(_ item:Listing,series:String?) -> some View {
+        if r.canQueueNext(item) {
+            let next = r.upNext.first?.id == item.id
+            Button(next ? "Playing Next" : "Play Next") {
+                r.queueNext(item,series:series)
+            }.disabled(next)
         }
     }
 
@@ -260,6 +272,7 @@ extension Home {
             HStack {
                 if let id = item.container?.id { followButton(id,item.titles.primary) }
                 Spacer()
+                playNextButton(item,series:item.container?.id)
                 Button { catalogue.toggleSaved(item) } label: {
                     Label(saved ? "Remove from Saved" : "Save episode",systemImage:saved ? "bookmark.fill" : "bookmark")
                 }.foregroundStyle(orange)

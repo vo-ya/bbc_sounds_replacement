@@ -240,6 +240,16 @@ extension Show.Programme {
     @Published private(set) var upNext: ArraySlice<Listing> = []
     typealias Resolver = @MainActor (Listing) async throws -> URL
     private var playlistResolver: Resolver = BBC.stream
+    func canQueueNext(_ item:Listing) -> Bool {
+        guard let episode, player.currentItem != nil, resolving == nil else { return false }
+        return episode.id != item.id
+    }
+    func queueNext(_ item:Listing, series:String? = nil) {
+        guard canQueueNext(item) else { return }
+        var copy = item
+        if let series { copy.container = .init(id:series) }
+        upNext = [copy] + upNext.filter { $0.id != item.id }
+    }
     func playNext() {
         guard let next = upNext.first, resolving != next.id else { return }
         listen(next,then:upNext.dropFirst(),resolve:playlistResolver)

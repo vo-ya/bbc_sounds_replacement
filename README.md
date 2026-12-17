@@ -79,7 +79,7 @@ Open **On demand** with **⌘2**. Search for a show or episode and press Return,
 2. Use the up/down menu beside an episode to move it. Clear the search field if the menu is hidden.
 3. Choose **Play all** to play the list in its current order. To play a selection, use **Find saved episodes** and choose **Play matches** when at least two episodes match.
 
-Check **Up next** to see what’s queued. Choose **Skip to next** to advance or **Stop after this episode** to finish the current one. Starting another source clears the sequence.
+While an episode is playing, Control-click another episode and choose **Play Next** to put it first in the queue. Your Saved order stays the same. Check **Up next** in **Saved** to see what’s queued. Choose **Skip to next** to advance or **Stop after this episode** to finish the current one. Starting another source clears the sequence.
 
 ### Following and favourite stations
 
