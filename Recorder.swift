@@ -39,12 +39,18 @@ enum Recorder {
         throw failure("No playable segments.")
     }
 
+    static func completeAudio(_ url:URL, seconds:Double) async -> Bool {
+        let asset = AVURLAsset(url:url)
+        guard let audio = try? await asset.loadTracks(withMediaType:.audio).first,
+              let duration = try? await audio.load(.timeRange).duration.seconds else { return false }
+        return duration.isFinite && duration > 0 && duration >= seconds - 1
+    }
+
     @discardableResult static func save(_ show:Show) async throws -> Bool {
         let seconds = show.end.timeIntervalSince(show.start)
         if FileManager.default.fileExists(atPath:show.file.path) {
             guard (try? show.file.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile) == true,
-                  let duration = try? await AVURLAsset(url:show.file).load(.duration).seconds,
-                  duration.isFinite, duration > 0, duration >= seconds - 1 else {
+                  await completeAudio(show.file,seconds:seconds) else {
                 throw failure("The existing item in Music/Relay is not a complete recording. Move it aside before retrying.")
             }
             return false
@@ -72,7 +78,7 @@ enum Recorder {
             process.terminationHandler = { continuation.resume(returning:$0.terminationStatus) }
             do { try process.run() } catch { continuation.resume(throwing:error) }
         }
-        guard code == 0, try await AVURLAsset(url:tmp).load(.duration).seconds >= seconds-1 else {
+        guard code == 0, await completeAudio(tmp,seconds:seconds) else {
             throw failure("Incomplete recording. Retry while the programme is still available.")
         }
         try FileManager.default.moveItem(at:tmp,to:show.file)

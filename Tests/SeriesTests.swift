@@ -231,6 +231,9 @@ actor ScheduleProbe {
         let buffer = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:80000)!
         buffer.frameLength = buffer.frameCapacity
         try AVAudioFile(forWriting:audioURL,settings:format.settings).write(from:buffer)
+        let complete = await Recorder.completeAudio(audioURL,seconds:10)
+        let short = await Recorder.completeAudio(audioURL,seconds:12)
+        precondition(complete && !short)
         radio.player.isMuted = true
         radio.play(file:audioURL)
         for _ in 0..<100 where radio.player.timeControlStatus != .playing {
