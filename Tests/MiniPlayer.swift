@@ -10,6 +10,19 @@ import AVFoundation
         prefs.set(["episode:test":90.0,"file:test.m4a":45.0],forKey:"playbackProgress")
         let radio = Radio(preferences:prefs)
         radio.player.isMuted = true
+        let returning = Radio(automaticUpdates:true,preferences:prefs)
+        returning.recordingQuery = "Finder"
+        let show = Show(pid:"returned",service_id:returning.station.id,start:Date(),end:Date().addingTimeInterval(60),
+                        programme:.init(id:nil,ancestors:nil,titles:.init(primary:"Finder",secondary:nil),images:nil,synopses:nil))
+        let imported = show.file
+        try Data([42]).write(to:imported)
+        NotificationCenter.default.post(name:NSApplication.didBecomeActiveNotification,object:NSApp)
+        precondition(returning.matchingFiles.first?.lastPathComponent == imported.lastPathComponent)
+        precondition(returning.recording(for:show) != nil)
+        try FileManager.default.removeItem(at:imported)
+        NotificationCenter.default.post(name:NSApplication.didBecomeActiveNotification,object:NSApp)
+        precondition(returning.matchingFiles.isEmpty && returning.recordingQuery == "Finder")
+        precondition(returning.recording(for:show) == nil)
         let delegate = RelayDelegate()
         delegate.radio = radio
         delegate.confirmQuit = { _ in preconditionFailure("Idle quit should not prompt") }
