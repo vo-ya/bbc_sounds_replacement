@@ -244,6 +244,17 @@ var corrected = schedule[1] with { Title = "Corrected" };
 var partialGuide = await Radio.CombineDays(outage, Task.FromResult(new[] { corrected }.ToList()),
     default, schedule, boundary.UtcDateTime.Date);
 Check(partialGuide.SequenceEqual(new[] { schedule[0], corrected }), "Reuse only the failed day");
+var crossover = schedule[0] with { Title = "Updated across midnight" };
+var overlap = await Radio.CombineDays(outage, Task.FromResult(new[] { crossover, corrected }.ToList()),
+    default, schedule, boundary.UtcDateTime.Date);
+Check(overlap.SequenceEqual(new[] { crossover, corrected }) && Radio.Latest(overlap, "b", boundary) == crossover,
+      "Fresh cross-midnight listing supersedes the cached start");
+var liveOverlap = await Radio.CombineDays(available, Task.FromResult(new[] { corrected }.ToList()),
+    default, schedule, boundary.UtcDateTime.Date);
+Check(liveOverlap.SequenceEqual(new[] { schedule[0], corrected }), "Updated guide wins over yesterday's duplicate");
+var staleToday = await Radio.CombineDays(Task.FromResult(new[] { corrected }.ToList()), outage,
+    default, schedule, boundary.UtcDateTime.Date);
+Check(staleToday.Single() == corrected, "A cached day cannot overwrite fresh data");
 var emptyDay = Task.FromResult(new System.Collections.Generic.List<Show>());
 Check((await Radio.CombineDays(available, emptyDay, default, schedule, boundary.UtcDateTime.Date)).Length == 2,
       "Empty day does not duplicate cached broadcasts");

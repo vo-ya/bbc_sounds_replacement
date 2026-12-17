@@ -192,17 +192,22 @@ static class Radio
         var days = await Task.WhenAll(Available(previous), Available(today));
         token.ThrowIfCancellationRequested();
         if (days.All(rows => rows is not { Count: > 0 })) throw new InvalidDataException("Schedule unavailable.");
+        // Both BBC days can list the same slot with different programme details.
+        // Prefer today's response, then yesterday's, then the missing day's cache.
+        var slots = new Dictionary<DateTimeOffset, Show>();
+        foreach (var listings in days.OfType<List<Show>>())
+            foreach (var show in listings) slots[show.Start] = show;
         if (cached != null && day.HasValue)
         {
             for (int i = 0; i < days.Length; i++)
             {
                 if (days[i] is { Count: > 0 }) continue;
                 var missing = day.Value.AddDays(i - 1);
-                days[i] = cached.Where(s => ScheduleDay(s.Start) == missing).ToList();
+                foreach (var show in cached.Where(s => ScheduleDay(s.Start) == missing))
+                    slots.TryAdd(show.Start, show);
             }
         }
-        var rows = days.OfType<List<Show>>().SelectMany(d => d).Distinct().OrderBy(s => s.Start).ToArray();
-        return rows;
+        return slots.Values.OrderBy(s => s.Start).ToArray();
     }
 
     public static List<Show> ParseSchedule(Station station, string json)
