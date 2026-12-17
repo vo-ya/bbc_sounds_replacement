@@ -536,12 +536,15 @@ extension Show.Programme {
     @Published private(set) var availableBytes: Int64?
     @Published private(set) var recorderAvailable = false
     @Published private(set) var libraryError: String?
+    private struct RecordingInfo: Equatable {
+        let date: Date?
+        let size: Int
+    }
+    private var fileInfo = [URL:RecordingInfo]()
     private(set) var fileDetails = [URL:String]()
     func refresh(in folder:URL = Radio.folder, recorder:String? = Recorder.executable) {
         recorderAvailable = recorder != nil
-        availableBytes = nil
         let keys: Set<URLResourceKey> = [.isRegularFileKey,.fileSizeKey,.contentModificationDateKey]
-        fileDetails.removeAll()
         let entries: [URL]
         do {
             try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
@@ -551,20 +554,29 @@ extension Show.Programme {
                 .compactMap { $0 }.max()
             libraryError = nil
         } catch {
+            fileInfo.removeAll()
+            fileDetails.removeAll()
+            availableBytes = nil
             libraryError = "Can’t open Music/Relay. " + error.localizedDescription
             files = []
             return
         }
-        var dates = [URL:Date]()
+        var info = [URL:RecordingInfo]()
         for url in entries where url.pathExtension.lowercased() == "m4a" {
             guard let file = try? url.resourceValues(forKeys:keys), file.isRegularFile == true,
                   let size = file.fileSize, size > 0 else { continue }
-            dates[url] = file.contentModificationDate ?? .distantPast
-            let date = file.contentModificationDate.map { $0.formatted() + " · " } ?? ""
-            fileDetails[url] = date + ByteCountFormatter.string(fromByteCount:Int64(size),countStyle:.file)
+            info[url] = RecordingInfo(date:file.contentModificationDate,size:size)
         }
-        files = dates.sorted {
-            $0.value == $1.value ? $0.key.lastPathComponent < $1.key.lastPathComponent : $0.value > $1.value
+        guard info != fileInfo || files.count != info.count else { return }
+        fileInfo = info
+        fileDetails = info.mapValues { file in
+            let date = file.date.map { $0.formatted() + " · " } ?? ""
+            return date + ByteCountFormatter.string(fromByteCount:Int64(file.size),countStyle:.file)
+        }
+        files = info.sorted {
+            let lhs = $0.value.date ?? .distantPast
+            let rhs = $1.value.date ?? .distantPast
+            return lhs == rhs ? $0.key.lastPathComponent < $1.key.lastPathComponent : lhs > rhs
         }.map(\.key)
     }
     private var guideRequest = UUID()

@@ -19,6 +19,10 @@ import AVFoundation
         NotificationCenter.default.post(name:NSApplication.didBecomeActiveNotification,object:NSApp)
         precondition(returning.matchingFiles.first?.lastPathComponent == imported.lastPathComponent)
         precondition(returning.recording(for:show) != nil)
+        let firstDetail = returning.recording(for:show).flatMap { returning.fileDetails[$0] }
+        try Data(count:4096).write(to:imported)
+        NotificationCenter.default.post(name:NSApplication.didBecomeActiveNotification,object:NSApp)
+        precondition(returning.recording(for:show).flatMap { returning.fileDetails[$0] } != firstDetail)
         try FileManager.default.removeItem(at:imported)
         NotificationCenter.default.post(name:NSApplication.didBecomeActiveNotification,object:NSApp)
         precondition(returning.matchingFiles.isEmpty && returning.recordingQuery == "Finder")
