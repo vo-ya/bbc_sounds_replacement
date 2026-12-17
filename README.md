@@ -89,6 +89,7 @@ Click the station or source name to switch to another live station. The waveform
 - Click the speaker to mute or unmute Relay. Both players share volume and mute settings across launches. Adjusting the volume above zero unmutes Relay.
 - Choose **Sleep** here or **Sleep timer** in the main sidebar to pause after 15, 30 or 60 minutes. For live radio, **End of programme** pauses when playback reaches the scheduled end of the show you’re hearing. Click the timer in either player to change or cancel it. Scheduled recordings continue.
 - Click the pin to keep a movable player above other windows. Click it again to unpin.
+- While listening on demand, click the bookmark to add or remove that episode from Saved.
 - Click the heart to follow or unfollow a show in **On demand → Following**. The heart appears when Relay can identify the series.
 - Pause or resume, drag the timeline, skip 30 seconds or adjust the volume. Once you’re at least 30 seconds behind live radio, the timeline shows the delay. **Go Live** returns to the current broadcast.
 

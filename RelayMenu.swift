@@ -171,6 +171,15 @@ struct RelayMenu: View {
                         Text(status.uppercased()).font(.caption2.bold()).tracking(1)
                     }.padding(.horizontal,9).frame(height:26).background(.black.opacity(0.75),in:Capsule())
                     Spacer()
+                    if let item = r.episode {
+                        let saved = catalogue.savedEpisodes.contains { $0.id == item.id }
+                        let label = (saved ? "Remove from Saved, " : "Save episode, ") + item.title
+                        Button { catalogue.toggleSaved(item,series:r.episodeContainer) } label: {
+                            Image(systemName:saved ? "bookmark.fill" : "bookmark")
+                                .foregroundStyle(saved ? orange : .white)
+                                .frame(width:28,height:28).background(.black.opacity(0.75),in:Circle())
+                        }.help(label).accessibilityLabel(label)
+                    }
                     favourite
                     let pinned = mini.panel != nil
                     Button { mini.toggle(r:r,catalogue:catalogue) { openWindow(id:"radio") } } label: {
