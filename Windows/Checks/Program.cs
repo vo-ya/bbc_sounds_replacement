@@ -156,6 +156,16 @@ Check(Radio.Latest(schedule, "b", boundary) == schedule[0] && Radio.Latest(sched
 var folder = Directory.CreateTempSubdirectory();
 try
 {
+    var directory = Path.Combine(folder.FullName, "Stations.txt");
+    File.WriteAllLines(directory, ["  one   002   A   00aAcc   Radio One  ", "", "malformed",
+        "bad 123 B XX0000 Invalid", "one 123 C 000000 Duplicate", "bad/ID 123 D 123456 Wrong",
+        "two\t1234\tE\t112233\tRadio Two", "other bad G 123456 Wrong"]);
+    var usable = Station.Load(directory);
+    Check(usable.Length == 2 && usable[0] == new Station("one", "002", "Radio One", "#00aAcc")
+          && usable[1].Name == "Radio Two", "Keep valid stations in a damaged list");
+    File.WriteAllText(directory, "broken");
+    try { Station.Load(directory); throw new Exception("Empty directory accepted"); }
+    catch (InvalidDataException e) { Check(e.Message.Contains("Stations.txt"), "Identify the damaged file"); }
     string path = Path.Combine(folder.FullName, "Following.json");
     var volumePath = Path.Combine(folder.FullName, "volume");
     var volume = new VolumeSetting(volumePath);

@@ -10,10 +10,21 @@ using System.Threading.Tasks;
 
 record Station(string Id, string Pool, string Name, string Color)
 {
-    public static Station[] Load() =>
-        File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Stations.txt"))
-            .Select(line => line.Split(' ', 5))
-            .Select(f => new Station(f[0], f[1], f[4], "#" + f[3])).ToArray();
+    public static Station[] Load(string? path = null)
+    {
+        var stations = new List<Station>();
+        var ids = new HashSet<string>();
+        foreach (var line in File.ReadLines(path ?? Path.Combine(AppContext.BaseDirectory, "Stations.txt")))
+        {
+            var fields = line.Split((char[]?)null, 5, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (fields.Length != 5 || !fields[0].All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-') ||
+                !fields[1].All(char.IsAsciiDigit) || fields[3].Length != 6 ||
+                !fields[3].All(char.IsAsciiHexDigit) || !ids.Add(fields[0])) continue;
+            stations.Add(new Station(fields[0], fields[1], fields[4], "#" + fields[3]));
+        }
+        if (stations.Count == 0) throw new InvalidDataException("Stations.txt contains no usable stations.");
+        return stations.ToArray();
+    }
 
     public Uri Playlist => new($"https://as-hls-ww-live.akamaized.net/pool_{Pool}/live/ww/{Id}/{Id}.isml/{Id}-audio=320000.m3u8");
 }
