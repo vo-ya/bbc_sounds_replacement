@@ -4,16 +4,28 @@ import SwiftUI
     @Published private(set) var panel: NSPanel?
     private let visibleFrame: @MainActor (NSWindow) -> NSRect?
 
-    init(visibleFrame:@escaping @MainActor (NSWindow) -> NSRect? = { $0.screen?.visibleFrame }) {
+    init(visibleFrame:@escaping @MainActor (NSWindow) -> NSRect? = { ($0.screen ?? NSScreen.main)?.visibleFrame }) {
         self.visibleFrame = visibleFrame
+        super.init()
+        NotificationCenter.default.addObserver(self,selector:#selector(screensChanged(_:)),
+            name:NSApplication.didChangeScreenParametersNotification,object:nil)
+    }
+
+    @objc private func screensChanged(_ notification:Notification) {
+        if let panel { fit(panel) }
+    }
+
+    private func fit(_ window:NSWindow) {
+        guard let bounds = visibleFrame(window) else { return }
+        let frame = window.frame
+        let x = max(bounds.minX,min(frame.minX,bounds.maxX - frame.width))
+        let y = min(bounds.maxY - frame.height,max(frame.minY,bounds.minY))
+        if frame.minX != x || frame.minY != y { window.setFrameOrigin(NSPoint(x:x,y:y)) }
     }
 
     func windowDidResize(_ notification:Notification) {
         // SwiftUI keeps the top edge fixed when the transport appears.
-        guard let window = notification.object as? NSPanel,
-              let bounds = visibleFrame(window), window.frame.height <= bounds.height,
-              window.frame.minY < bounds.minY else { return }
-        window.setFrameOrigin(NSPoint(x:window.frame.minX,y:bounds.minY))
+        if let window = notification.object as? NSPanel { fit(window) }
     }
 
     func toggle(r:Radio, catalogue:Catalogue, showMainWindow:@escaping () -> Void) {
@@ -38,6 +50,7 @@ import SwiftUI
         panel = window
 #if !RELAY_TESTS
         window.setFrameAutosaveName("RelayMiniPlayer")
+        fit(window)
         window.orderFrontRegardless()
 #endif
     }

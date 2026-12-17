@@ -65,6 +65,16 @@ import AVFoundation
         }
         precondition(view.frame.height > idle && view.fittingSize == view.frame.size)
         precondition(screen.contains(window.frame))
+        mini.toggle(r:radio,catalogue:menu.catalogue) {}
+        let floating = mini.panel!
+        floating.setFrameOrigin(NSPoint(x:1400,y:100))
+        NotificationCenter.default.post(name:NSApplication.didChangeScreenParametersNotification,object:NSApp)
+        precondition(screen.contains(floating.frame), "Panel must return from the disconnected display")
+        floating.setFrameOrigin(NSPoint(x:180,y:240))
+        let onScreen = floating.frame
+        NotificationCenter.default.post(name:NSApplication.didChangeScreenParametersNotification,object:NSApp)
+        precondition(floating.frame == onScreen)
+        floating.close()
         let source = radio.player.currentItem
         radio.forgetPosition(.episode("test"))
         let reopened = Radio(preferences:prefs)
