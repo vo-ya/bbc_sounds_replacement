@@ -616,8 +616,16 @@ actor ScheduleProbe {
         radio.station = Station.all[0]
         await radio.load(preferCache:true) { _,_ in preconditionFailure("Unexpected network request on guide revisit") }
         precondition(radio.shows.map(\.id) == [cached.id] && !radio.loading)
+        radio.query = "News"
+        radio.upcoming = true
+        let sourceBeforeRefresh = radio.player.currentItem
         await radio.load { _,day in day == days[0] ? [fresh] : [] }
         precondition(radio.shows.map(\.id) == [fresh.id])
+        await radio.load { _,_ in throw URLError(.timedOut) }
+        precondition(radio.shows.map(\.id) == [fresh.id] && radio.scheduleNotice != nil)
+        precondition(radio.query == "News" && radio.upcoming && radio.player.currentItem === sourceBeforeRefresh)
+        radio.query = ""
+        radio.upcoming = false
         var sub = Subscription(id:first.seriesID,title:first.title,service:first.service_id,since:now,limit:7)
         var rescheduled = sub
         let moved = airing("new","a",1800)

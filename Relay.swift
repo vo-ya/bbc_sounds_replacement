@@ -199,6 +199,15 @@ struct Home: View {
                 Text("BBC " + r.station.name).font(.title.bold())
                 Spacer()
                 Text("Local time  ·  " + time(r.now)).foregroundStyle(.secondary)
+                if r.loading {
+                    ProgressView().controlSize(.small).frame(width:24,height:24)
+                        .accessibilityLabel("Refreshing schedule")
+                } else if r.scheduleNotice == nil {
+                    Button { Task { await r.load() } } label: {
+                        Image(systemName:"arrow.clockwise").frame(width:24,height:24).contentShape(Rectangle())
+                    }.help("Refresh schedule").accessibilityLabel("Refresh schedule")
+                        .keyboardShortcut("r",modifiers:.command)
+                }
             }
             ZStack(alignment:.leading) {
                 r.station.color.opacity(0.35)
@@ -240,7 +249,7 @@ struct Home: View {
                     Spacer()
                     Button { Task { await r.load() } } label: {
                         Label("Retry",systemImage:"arrow.clockwise").font(.headline).foregroundStyle(orange)
-                    }.accessibilityLabel("Retry schedule")
+                    }.accessibilityLabel("Retry schedule").keyboardShortcut("r",modifiers:.command)
                 }
             }
             ScrollView {
