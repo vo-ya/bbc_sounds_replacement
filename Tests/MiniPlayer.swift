@@ -61,6 +61,20 @@ import AVFoundation
         precondition(!radio.library && !radio.onDemand && radio.station == radio.playing)
         precondition(!radio.upcoming && radio.query.isEmpty && radio.player.currentItem === source)
         radio.playing = nil
+        let failing = Radio(preferences:prefs)
+        failing.player.isMuted = true
+        let previous = AVPlayerItem(asset:AVMutableComposition())
+        failing.player.replaceCurrentItem(with:previous)
+        failing.playing = Station.all[0]
+        let current = AVPlayerItem(asset:AVMutableComposition())
+        failing.player.replaceCurrentItem(with:current)
+        failing.wantsPlay = true
+        NotificationCenter.default.post(name:AVPlayerItem.failedToPlayToEndTimeNotification,object:previous)
+        try await Task.sleep(for:.milliseconds(50))
+        precondition(failing.player.currentItem === current && failing.retry == nil)
+        NotificationCenter.default.post(name:AVPlayerItem.failedToPlayToEndTimeNotification,object:current)
+        for _ in 0..<50 where failing.retry == nil { try await Task.sleep(for:.milliseconds(10)) }
+        precondition(failing.retry?.title == Station.all[0].name && !failing.wantsPlay)
         let browse = home.catalogue
         browse.section = .results
         browse.selection = ("show","Example")

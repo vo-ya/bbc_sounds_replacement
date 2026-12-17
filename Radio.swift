@@ -380,6 +380,7 @@ extension Show.Programme {
     }
     var pending: Date?
     @Published var wantsPlay = false
+    private var playbackErrorObserver: AnyCancellable?
     private var terminationObserver: AnyCancellable?
     private var playbackTimer: AnyCancellable?
     @Published private var playbackShows = [Show]()
@@ -464,6 +465,12 @@ extension Show.Programme {
         }
         muted = volume == 0 || preferences.bool(forKey:"relayMuted")
         player.isMuted = muted
+        playbackErrorObserver = NotificationCenter.default.publisher(for:AVPlayerItem.failedToPlayToEndTimeNotification)
+            .receive(on:DispatchQueue.main)
+            .sink { [weak self] note in
+                guard let self, let item = note.object as? AVPlayerItem, self.player.currentItem === item else { return }
+                self.playbackFailed(item.error?.localizedDescription ?? "Playback was interrupted. Try again.")
+            }
         // Playback continues when the main window is closed.
         if automaticUpdates {
             terminationObserver = NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)
