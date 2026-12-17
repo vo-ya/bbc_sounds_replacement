@@ -297,6 +297,23 @@ extension Show.Programme {
     @Published var message: String?
     @Published var playing: Station?
     @Published var local: URL?
+    @Published private var recordingTags: (title:String,source:String?)?
+    var recordingTitle: String? { recordingTags?.title ?? local?.deletingPathExtension().lastPathComponent }
+    var recordingSource: String? { recordingTags?.source }
+
+    private func readRecordingTags(_ item:AVPlayerItem) async {
+        guard let metadata = try? await item.asset.load(.commonMetadata) else { return }
+        var tags = [AVMetadataKey:String]()
+        for tag in metadata {
+            guard let key = tag.commonKey, [.commonKeyTitle,.commonKeyAlbumName,.commonKeyArtist].contains(key),
+                  let value = try? await tag.load(.stringValue)?.trimmingCharacters(in:.whitespacesAndNewlines),
+                  !value.isEmpty else { continue }
+            tags[key] = value
+        }
+        guard item === player.currentItem, let title = tags[.commonKeyTitle] else { return }
+        let source = [tags[.commonKeyAlbumName],tags[.commonKeyArtist]].compactMap { $0 }.first { $0 != title }
+        recordingTags = (title,source)
+    }
     private var recordingsByName = [String:URL]()
     @Published var files = [URL]() {
         didSet {
@@ -697,6 +714,7 @@ extension Show.Programme {
         episodeContainer = remote?.0.container?.id
         episode = remote?.0
         drag = nil
+        recordingTags = nil
         local = file
         playbackShows = shows.filter { $0.service_id == station?.id }
         playing = station
@@ -705,7 +723,11 @@ extension Show.Programme {
         wantsPlay = true
         player.pause()
         player.defaultRate = live ? 1 : playbackSpeed
-        player.replaceCurrentItem(with:AVPlayerItem(url:url))
+        let item = AVPlayerItem(url:url)
+        player.replaceCurrentItem(with:item)
+        if file?.isFileURL == true {
+            Task { [weak self] in await self?.readRecordingTags(item) }
+        }
         resumeAt = fromBeginning ? nil : resumeKey.flatMap { progress[$0] }
         lastCheckpoint = Date()
         if date == nil && resumeAt == nil { player.play() }
@@ -782,6 +804,7 @@ extension Show.Programme {
         playing = nil
         playbackShows = []
         local = nil
+        recordingTags = nil
         episode = nil
         episodeContainer = nil
         drag = nil

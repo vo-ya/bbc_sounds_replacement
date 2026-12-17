@@ -137,7 +137,7 @@ The on-demand directory covers more stations than the live sidebar. The BBC sets
 | An upcoming broadcast | **Coming up → Schedule** |
 | Future episodes of a show | **Record series** beside the programme, then choose a retention limit |
 
-Open **Recordings** to manage the queue, play completed files or reveal them in Finder. Relay saves M4A files in `~/Music/Relay` at roughly 145 MB per hour. New files include title, programme, station and broadcast time metadata. The queue survives restarts. A missed start can still be recovered while it remains in the rewind window.
+Open **Recordings** to manage the queue, play completed files or reveal them in Finder. Relay saves M4A files in `~/Music/Relay` at roughly 145 MB per hour. New files include title, programme, station and broadcast time metadata. Both players show the recorded episode title when available and use the filename for untagged files. The queue survives restarts. A missed start can still be recovered while it remains in the rewind window.
 
 If a save fails, **Recordings** keeps the error until you dismiss it or quit. Choose **Retry** while the start is still available to schedule a one-off save.
 

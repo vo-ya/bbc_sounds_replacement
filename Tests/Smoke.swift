@@ -58,6 +58,8 @@ import Foundation
         precondition(tags[AVMetadataKey.commonKeyAlbumName.rawValue] == test.title)
         r.play(file:test.file)
         try await Task.sleep(for:.seconds(3))
+        precondition(r.recordingTitle == tags[AVMetadataKey.commonKeyTitle.rawValue])
+        precondition(r.recordingSource == (r.recordingTitle == test.title ? "BBC " + r.station.name : test.title))
         print("Saved",r.length,r.position,r.player.rate)
         precondition(r.position > 0 && r.length > 11)
         let start = Date().addingTimeInterval(3)

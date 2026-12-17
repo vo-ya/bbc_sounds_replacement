@@ -73,12 +73,12 @@ struct RelayMenu: View {
     private var accent: Color { cover?.color ?? station?.color ?? orange }
     private var animating: Bool { loaded && r.wantsPlay && r.player.timeControlStatus == .playing }
     private var title: String {
-        return episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
+        return episode?.title ?? r.recordingTitle
             ?? show?.title ?? r.retry?.title ?? "Live radio"
     }
     private var source: String {
         if let station { return "BBC " + station.name }
-        if let source = r.episodeSource { return source }
+        if let source = r.episodeSource ?? r.recordingSource { return source }
         return r.retry?.source ?? "Recording"
     }
     private var status: String {

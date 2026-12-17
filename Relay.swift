@@ -432,13 +432,13 @@ struct Home: View {
     }
     var player: some View {
         let show = r.programme(at:r.listeningDate)
-        let title = r.episode?.title ?? r.local?.deletingPathExtension().lastPathComponent
+        let title = r.episode?.title ?? r.recordingTitle
             ?? show?.title ?? r.playing?.name ?? r.requestedEpisode?.title ?? r.retry?.title ?? "Ready to listen"
         return HStack(spacing:18) {
             VStack(alignment:.leading,spacing:4) {
                 if show != nil, let station = r.playing {
                     Text("BBC " + station.name).font(.caption).foregroundStyle(orange)
-                } else if let source = r.episodeSource {
+                } else if let source = r.episodeSource ?? r.recordingSource {
                     Text(source).font(.caption).foregroundStyle(orange).lineLimit(1).help(source)
                 }
                 if let playing = r.playing {
