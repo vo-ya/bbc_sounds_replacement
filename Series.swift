@@ -156,17 +156,25 @@ extension Radio {
                 guard let schedule = results[service], schedule.count == days.count else { continue }
                 let listings = days.flatMap { schedule[$0] ?? [] }
                 guard !listings.isEmpty else { continue }
+                var revised = jobs
+                var changed = false
                 for index in jobs.indices where jobs[index].service_id == service {
                     let job = jobs[index]
                     guard !active.contains(job.id),
                           let update = listings.first(where:{ $0.id == job.id && $0.episodeID == job.episodeID }),
                           update.start != job.start || update.end != job.end else { continue }
-                    jobs[index] = update
+                    revised[index] = update
+                    changed = true
                 }
-                for index in subscriptions.indices where subscriptions[index].service == service {
-                    var item = subscriptions[index]
-                    item.update(listings,manual:jobs,active:active,now:Date())
-                    subscriptions[index] = item
+                if changed { jobs = revised }
+                let indices = subscriptions.indices.filter { subscriptions[$0].service == service }
+                if !indices.isEmpty {
+                    let instant = Date()
+                    var updated = subscriptions
+                    for index in indices {
+                        updated[index].update(listings,manual:jobs,active:active,now:instant)
+                    }
+                    subscriptions = updated
                 }
             }
         }

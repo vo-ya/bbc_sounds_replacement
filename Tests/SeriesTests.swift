@@ -599,6 +599,8 @@ actor ScheduleProbe {
         cancelledScan.cancel()
         await cancelledScan.value
         precondition(scanner.queue.map(\.id) == [first.id,music.id,otherDay.id])
+        let persistedScan = Radio(preferences:prefs)
+        precondition(persistedScan.queue.map(\.id) == scanner.queue.map(\.id))
         scanner.active = [first.id]
         scanner.unsubscribe(first.seriesID)
         precondition(scanner.queue.contains { $0.id == first.id })
