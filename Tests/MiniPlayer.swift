@@ -92,6 +92,9 @@ import AVFoundation
         NotificationCenter.default.post(name:AVPlayerItem.failedToPlayToEndTimeNotification,object:current)
         for _ in 0..<50 where failing.retry == nil { try await Task.sleep(for:.milliseconds(10)) }
         precondition(failing.retry?.title == Station.all[0].name && !failing.wantsPlay)
+        let same = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"test","titles":{"primary":"Same","secondary":"Same"},"network":{"short_title":"Radio 4"}}"#.utf8))
+        failing.episode = same
+        precondition(failing.episodeSource == "Radio 4")
         let browse = home.catalogue
         browse.section = .results
         browse.selection = ("show","Example")

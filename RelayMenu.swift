@@ -78,9 +78,7 @@ struct RelayMenu: View {
     }
     private var source: String {
         if let station { return "BBC " + station.name }
-        if let episode {
-            return episode.titles.primary == episode.title ? episode.network?.short_title ?? "On demand" : episode.titles.primary
-        }
+        if let source = r.episodeSource { return source }
         return r.retry?.source ?? "Recording"
     }
     private var status: String {

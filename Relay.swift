@@ -428,6 +428,8 @@ struct Home: View {
             VStack(alignment:.leading,spacing:4) {
                 if show != nil, let station = r.playing {
                     Text("BBC " + station.name).font(.caption).foregroundStyle(orange)
+                } else if let source = r.episodeSource {
+                    Text(source).font(.caption).foregroundStyle(orange).lineLimit(1).help(source)
                 }
                 if let playing = r.playing {
                     Button { r.showPlayingStation() } label: {

@@ -211,6 +211,11 @@ extension Show.Programme {
         }
     }
     @Published var episode: Listing?
+    var episodeSource: String? {
+        guard let item = episode ?? (waitingForEpisode ? requestedEpisode : nil) else { return nil }
+        if item.titles.primary != item.title { return item.titles.primary }
+        return item.network?.short_title ?? "On demand"
+    }
     @Published private(set) var requestedEpisode: Listing?
     var resolving: String? { requestedEpisode?.id }
     var waitingForEpisode: Bool { requestedEpisode != nil && player.currentItem == nil }
