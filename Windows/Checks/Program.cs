@@ -48,6 +48,31 @@ foreach (var midnight in new[] { "2026-01-03T00:00:00Z", "2026-06-01T23:00:00Z",
 Check(sample[1].Start == boundary && sample[1].Url.AbsolutePath.EndsWith("/b.ts"), "Segment time and URL");
 Check(Radio.Position(sample, boundary.AddMilliseconds(-1)) == 0 && Radio.Position(sample, boundary) == 1, "Seek boundary");
 Check(Radio.Position(sample, DateTimeOffset.MinValue) == 0 && Radio.Position(sample, null) == 0, "Short playlist");
+int connections = 0;
+var connected = await Radio.Load(stations[0], default, (station, _) =>
+{
+    Check(station == stations[0], "Retry the requested station");
+    if (++connections == 1) throw new System.Net.Http.HttpRequestException("Outage", null, System.Net.HttpStatusCode.ServiceUnavailable);
+    return Task.FromResult(sample);
+});
+Check(connected == sample && connections == 2, "Retry first connection after a 503");
+int deniedConnections = 0;
+try
+{
+    await Radio.Load(stations[0], default, (_, _) =>
+    {
+        deniedConnections++;
+        throw new System.Net.Http.HttpRequestException("Denied", null, System.Net.HttpStatusCode.Forbidden);
+    });
+}
+catch (System.Net.Http.HttpRequestException) { }
+Check(deniedConnections == 1, "Do not retry denied initial requests");
+try
+{
+    await Radio.Load(stations[0], new CancellationToken(true), (_, _) => throw new Exception("Unexpected fetch"));
+    throw new Exception("Missing cancellation");
+}
+catch (OperationCanceledException) { }
 int requests = 0;
 var retry = new Broadcast(stations[0], sample, 0, (url, _) =>
 {

@@ -301,7 +301,26 @@ static class Radio
         return parts;
     }
 
-    public static async Task<List<Segment>> Load(Station station, CancellationToken token) =>
+    public static Task<List<Segment>> Load(Station station, CancellationToken token,
+        Func<Station, CancellationToken, Task<List<Segment>>>? load = null) =>
+        Retry(() => (load ?? LoadOnce)(station, token), token);
+
+    internal static async Task<T> Retry<T>(Func<Task<T>> request, CancellationToken token)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            try { return await request(); }
+            catch (Exception error) when (attempt < 2 && !token.IsCancellationRequested &&
+                (error is TaskCanceledException || error is HttpRequestException http &&
+                (http.StatusCode == null || (int)http.StatusCode >= 500 || (int)http.StatusCode == 408)))
+            {
+                await Task.Delay(250 << attempt, token);
+            }
+        }
+    }
+
+    static async Task<List<Segment>> LoadOnce(Station station, CancellationToken token) =>
         Parse(station.Playlist, await Client.GetStringAsync(station.Playlist, token));
 
     public static double RewindMinutes(List<Segment> parts, DateTimeOffset now) =>
@@ -327,7 +346,7 @@ class Broadcast(Station station, List<Segment> parts, int index,
             var last = parts[^1].Start;
             for (int attempt = 0; ; attempt++)
             {
-                var updated = await Retry(() => (reload ?? Radio.Load)(station, token), token);
+                var updated = await Radio.Load(station, token, reload);
                 int next = updated.FindIndex(s => s.Start > last);
                 if (next >= 0)
                 {
@@ -340,7 +359,7 @@ class Broadcast(Station station, List<Segment> parts, int index,
             }
         }
         var url = parts[index].Url;
-        var audio = await Retry(async () =>
+        var audio = await Radio.Retry(async () =>
         {
             var bytes = await (fetch ?? Radio.Client.GetByteArrayAsync)(url, token);
             // The player uses the MPEG-TS demuxer. A successful HTTP response can
@@ -352,20 +371,5 @@ class Broadcast(Station station, List<Segment> parts, int index,
         }, token);
         index++;
         return audio;
-    }
-
-    static async Task<T> Retry<T>(Func<Task<T>> request, CancellationToken token)
-    {
-        for (int attempt = 0; ; attempt++)
-        {
-            token.ThrowIfCancellationRequested();
-            try { return await request(); }
-            catch (Exception error) when (attempt < 2 && !token.IsCancellationRequested &&
-                (error is TaskCanceledException || error is HttpRequestException http &&
-                (http.StatusCode == null || (int)http.StatusCode >= 500 || (int)http.StatusCode == 408)))
-            {
-                await Task.Delay(250 << attempt, token);
-            }
-        }
     }
 }
