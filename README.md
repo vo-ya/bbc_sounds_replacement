@@ -7,7 +7,7 @@
 
 Relay plays [13 live stations](Stations.txt) using the BBC’s worldwide streams. Streaming requires an internet connection. You can listen without a BBC account, VPN or local server.
 
-On Mac, [find episodes on demand](#on-demand) and [build a playlist](#saved-episodes) to stream later. For offline listening, [record a broadcast](#recordings) from the live guide.
+On Mac, [find episodes on demand](#on-demand), [build a playlist](#saved-episodes) or [choose what plays next](#change-what-plays-next). For offline listening, [record a broadcast](#recordings) from the live guide.
 
 ## macOS setup
 
@@ -51,18 +51,20 @@ The BBC determines how far back you can rewind and which episodes are available 
 
 ## Menu bar mini player
 
-Click the waveform in the menu bar for quick controls. Choose **Mini player** in the sidebar or click the pin in the menu bar player to keep a floating window above other apps. Closing the main window leaves playback and scheduled recordings running.
+Click the waveform in the menu bar for quick controls. Choose **Mini player** in the sidebar or click the pin in the menu bar player to keep a floating window above other apps. If you disconnect a display, Relay moves the floating player back into view. Closing the main window leaves playback and scheduled recordings running.
 
 <img src="docs/screenshots/mini-player.png" width="344" alt="Relay mini player paused on BBC Radio 4 with the timeline, Go Live button, playback controls and volume slider">
 
 - Click the station or source name to switch live stations. When you rewind, the player shows the programme you’re hearing and displays the delay once you’re at least 30 seconds behind.
 - Click the heart to follow a linked show or the bookmark to save the current on-demand episode. Both players share volume, mute and playback speed settings.
-- Choose **Sleep** here or **Sleep timer** in the sidebar to pause after 15, 30 or 60 minutes. Click the stop time to **Add 15 minutes** or **Cancel timer**. For radio, **End of programme** pauses at the end of the show you’re hearing, even after rewinding. In a playlist, **End of episode** stops the sequence when the current episode finishes. Cancelling before the end keeps the queue. Recordings continue.
+- Choose **Sleep** here or **Sleep timer** in the sidebar to pause after 15, 30 or 60 minutes. Click the stop time to **Add 15 minutes** or **Cancel timer**. For radio, **End of programme** pauses at the end of the show you’re hearing, even after rewinding. For a [playlist](#change-what-plays-next), choose **End of episode**. Recordings continue.
 - Choose **Show Relay** to reopen the main window. During a recording, click the recording count to open the queue. **Quit Relay** exits the app.
 
 ## On demand
 
 Open **On demand** with **⌘2**. Search for a show or episode and press Return, or open **Stations** to browse a wider directory than the live sidebar. Click an episode to play or pause it. For its summary and availability, Control-click the episode and choose **Episode Details**, or click its title in the bottom player.
+
+If you start a new search from a list of results, **Cancel** brings the previous list back. If the search fails, choose **Retry** or click **Results** to go back. The search field keeps what you typed.
 
 | To keep track of | Choose | Where to find it |
 | --- | --- | --- |
@@ -79,7 +81,18 @@ Open **On demand** with **⌘2**. Search for a show or episode and press Return,
 2. Use the up/down menu beside an episode to move it. Clear the search field if the menu is hidden.
 3. Choose **Play all** to play the list in its current order. To play a selection, use **Find saved episodes** and choose **Play matches** when at least two episodes match.
 
-While an episode is playing, Control-click another episode and choose **Play Next** to put it first in the queue. Your Saved order stays the same. In **Saved**, open **Queue** beside **Up next** to see the remaining episodes in order. Removing one from the queue keeps its bookmark. Choose **Skip to next** to advance or **Stop after this episode** to finish the current one. Starting another source clears the sequence.
+### Change what plays next
+
+While an on-demand episode is playing, Control-click another episode and choose **Play Next**. You can also do this in **Episode Details**, even for an episode you haven’t bookmarked. If it’s already in the queue, Relay moves it to the front. Your **Saved** list stays in the same order.
+
+| What you want to do | How |
+| --- | --- |
+| See the queue or skip an episode this time | In **Saved**, open **Queue** beside **Up next**. Choose **Remove** for the episode you want to skip. Its bookmark stays in **Saved**. |
+| Start the next episode now | In **Saved**, click **Skip to next**. |
+| Clear the queue and finish the current episode | In **Saved**, click **Stop after this episode**. The queue clears immediately. |
+| Stop at the end but keep the option to continue | Choose **Sleep → End of episode** in the mini player while another episode is queued. Choose **Cancel timer** before the episode ends to keep the queue. |
+
+Starting another source clears the queue. If you cancel while another episode is loading or Relay can’t find its stream, the current episode and queue stay in place.
 
 ### Following and favourite stations
 
@@ -87,7 +100,9 @@ While an episode is playing, Control-click another episode and choose **Play Nex
 
 For several stations at once, open **On demand → Favourites → Choose stations**. Star the stations you want, click **Done**, then **Fetch**. Relay remembers your choices. **Edit favourites** changes the selection.
 
-**Fetch** loads up to 30 listings per station and previews the first three. Choose **All episodes** to browse further. **Filter loaded episodes** searches the pages you’ve opened. **Load more episodes** keeps the filter. Use **Refresh** to update all favourites or **Retry** beside a station that failed.
+**Fetch** loads up to 30 listings per station and previews the first three. Choose **All episodes** to browse further. **Filter loaded episodes** searches the pages you’ve opened. **Load more episodes** keeps the filter. If the BBC repeats a page, Relay stops loading duplicates. Click the refresh arrow to check again.
+
+Back in **Favourites**, use **Refresh** to update all favourite stations or **Retry** beside a station that failed.
 
 <details>
 <summary>See Following, Favourites and episode browsing on Mac</summary>
@@ -110,7 +125,7 @@ Click **1×** in either player to choose a speed from 0.75× to 2×. The remaini
 
 Install FFmpeg with [Homebrew](https://brew.sh/) using `brew install ffmpeg`, then refresh **Recordings** with the arrow beside **Open in Finder**. Only record where permitted.
 
-**Keep Relay running and your Mac awake until the broadcast finishes.** You can close the main window. Relay cannot wake the Mac, and quitting during a recording can leave it incomplete.
+**Keep Relay running and your Mac awake until the recording finishes.** You can close the main window. Relay cannot wake the Mac, and quitting during a recording can leave it incomplete.
 
 | To record | In the live guide |
 | --- | --- |
@@ -122,6 +137,8 @@ Install FFmpeg with [Homebrew](https://brew.sh/) using `brew install ffmpeg`, th
 
 Open **Recordings** with **⌘3** to check upcoming saves, active recordings and how much disk space the queue needs. The queue survives restarts. If you miss a start, Relay can still save the programme while its start remains in the rewind window.
 
+If a connection drops or times out during a save, Relay can retry once automatically. The retry starts from the beginning of the programme, so it can use extra data. If the BBC stream has a gap at the scheduled start, Relay reports the missing audio in **Recordings**.
+
 Relay checks schedules every ten minutes. A one-off recording follows revised times when the broadcast and episode IDs stay the same. Series subscriptions match the station and series ID, falling back to the show title when needed. Relay skips episode IDs it has already recorded. Inconsistent BBC listings can cause missed or duplicate recordings.
 
 - **Cancel** skips one airing. You can also open **In queue** in the guide and choose **Cancel this airing** before recording starts.
@@ -132,7 +149,9 @@ Relay checks schedules every ten minutes. A one-off recording follows revised ti
 
 Relay writes M4A files to `~/Music/Relay` at roughly 145 MB per hour. New files include the episode title, programme, station and broadcast time. Both players show the embedded title when available and the filename otherwise. Completed files play offline.
 
-Click **Saved** beside a recorded programme in the guide, or use **Find a recording** to search filenames in **Recordings**. Use the sort menu beside the search field to choose **Newest first**, **Largest first** or **Filename**. Relay remembers your order. Click the folder icon beside a file to reveal it in Finder. Relay checks for changes when you return to the app. The refresh arrow also rescans the folder.
+- **Find a broadcast.** Click **Saved** beside the programme in the guide. If the BBC corrects a title, Relay can still find the file when its broadcast ID uniquely identifies the recording.
+- **Search and sort.** Use **Find a recording** to search filenames. Choose **Newest first**, **Largest first** or **Filename** beside the search field. Changing the order keeps your filter, and Relay remembers the order next time.
+- **Open in Finder.** Click the folder icon beside a file. Relay checks for changes when you return to the app. The refresh arrow also rescans the folder.
 
 ## Mac keyboard shortcuts
 
@@ -154,8 +173,8 @@ With Relay active, use the **Go** and **Playback** menus or these shortcuts.
 | Symptom | What to try |
 | --- | --- |
 | The schedule is missing or out of date | Press **⌘R** or choose **Retry**. **Listen live** still works when only the guide is unavailable. |
-| Playback stopped unexpectedly | Check your connection. If the player shows **Retry playback**, press Play to try the same source again. |
-| A programme’s start is outside the rewind window | Search for the episode under **On demand**. |
+| Playback stopped unexpectedly | Check your connection. If the player shows **Retry playback**, press Play to try the same source again. When you retry an interrupted episode, Relay restores the remaining queue in order. |
+| A programme starts in a gap or outside the rewind window | Search for the episode under **On demand**. |
 | Relay can’t find FFmpeg | Refresh **Recordings** after installation. Relay checks `/opt/homebrew/bin/ffmpeg` and `/usr/local/bin/ffmpeg`. |
 | A save failed | Check the reason in **Recordings**. Choose **Retry** while the start is still available. The error stays visible until you dismiss it or quit. |
 | A file is missing from Recordings | Check that the file is a nonempty M4A in `~/Music/Relay`, clear the filename filter and refresh. |
@@ -180,7 +199,16 @@ Click **Mini player** in the sidebar or click Relay’s icon in the system tray 
 - Click the station name to switch stations. Use the timeline or 30-second buttons to rewind or skip ahead. The artwork and title follow what you’re hearing.
 - Click the heart to follow a show when Relay can identify the series. Open **Following** in either window to replay the latest broadcast that started within the last six hours. Relay saves your list on this PC.
 
-See the [Windows guide](Windows/README.md) for playback controls, testing and build instructions.
+### Windows changes since Preview 2.2
+
+These changes are available when you [build Relay from source](Windows/README.md#development). The Preview 2.2 ZIP above is unchanged.
+
+- **Playback.** Relay retries temporary connection failures and requests a replacement if an audio segment is damaged. Switching stations discards late audio from the previous request.
+- **Guide and replay.** If two days of listings overlap at midnight, the guide shows one entry per start time. If a gap in the stream covers a programme’s start, Relay tells you. For a show that just began, try again shortly.
+- **Following.** If another copy of Relay has saved a newer list, Relay protects that list by blocking your save. Restart Relay to load the latest list, then make your change again.
+- **Station list.** If `Stations.txt` contains invalid or duplicate entries, Relay skips them and loads the usable stations.
+
+See the [Windows guide](Windows/README.md) for keyboard shortcuts, the sleep timer and playback tests.
 
 ## Development
 
