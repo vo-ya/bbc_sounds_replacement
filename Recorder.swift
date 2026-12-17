@@ -39,6 +39,13 @@ enum Recorder {
         throw failure("No playable segments.")
     }
 
+    static func metadata(_ show:Show) -> [String] {
+        let subtitle = show.programme.titles.secondary?.trimmingCharacters(in:.whitespacesAndNewlines)
+        let title = subtitle.flatMap { $0.isEmpty ? nil : $0 } ?? show.title
+        return ["-metadata","title=" + title, "-metadata","album=" + show.title,
+                "-metadata","artist=BBC " + show.station.name, "-metadata","date=" + show.start.ISO8601Format()]
+    }
+
     static func completeAudio(_ url:URL, seconds:Double) async -> Bool {
         let asset = AVURLAsset(url:url)
         guard let audio = try? await asset.loadTracks(withMediaType:.audio).first,
@@ -73,7 +80,7 @@ enum Recorder {
         process.arguments = ["-nostdin","-loglevel","error","-rw_timeout","30000000",
             "-live_start_index",String(point.index),"-i",show.station.url.absoluteString,
             "-ss",String(point.skip),"-t",String(seconds),"-map","0:a:0",
-            "-c:a","copy","-bsf:a","aac_adtstoasc","-metadata","title=\(show.title)",tmp.path]
+            "-c:a","copy","-bsf:a","aac_adtstoasc"] + metadata(show) + [tmp.path]
         let code:Int32 = try await withCheckedThrowingContinuation { continuation in
             process.terminationHandler = { continuation.resume(returning:$0.terminationStatus) }
             do { try process.run() } catch { continuation.resume(throwing:error) }

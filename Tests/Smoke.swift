@@ -48,6 +48,14 @@ import Foundation
         defer { try? FileManager.default.removeItem(at:test.file) }
         let duplicate = try await Recorder.save(test)
         precondition(!duplicate)
+        let metadata = try await AVURLAsset(url:test.file).load(.commonMetadata)
+        var tags = [String:String]()
+        for tag in metadata {
+            if let key = tag.commonKey { tags[key.rawValue] = try await tag.load(.stringValue) }
+        }
+        print("Recording metadata",tags)
+        precondition(tags[AVMetadataKey.commonKeyArtist.rawValue] == "BBC " + r.station.name)
+        precondition(tags[AVMetadataKey.commonKeyAlbumName.rawValue] == test.title)
         r.play(file:test.file)
         try await Task.sleep(for:.seconds(3))
         print("Saved",r.length,r.position,r.player.rate)
