@@ -316,15 +316,26 @@ extension Show.Programme {
         recordingTags = (title,source)
     }
     private var recordingsByName = [String:URL]()
+    private var recordingsByPID = [String:URL]()
     @Published var files = [URL]() {
         didSet {
             recordingsByName = Dictionary(files.map { ($0.deletingPathExtension().lastPathComponent,$0) },
                                           uniquingKeysWith:{ newest,_ in newest })
+            // A corrected title can leave the same broadcast under its original name.
+            // Only use an unambiguous, unmodified identifier as a fallback.
+            var seen = Set<String>()
+            recordingsByPID.removeAll(keepingCapacity:true)
+            for (name,url) in recordingsByName {
+                guard let separator = name.range(of:" - ",options:.backwards) else { continue }
+                let pid = String(name[separator.upperBound...])
+                guard !pid.isEmpty, pid.allSatisfy({ $0.isLetter || $0.isNumber }) else { continue }
+                recordingsByPID[pid] = seen.insert(pid).inserted ? url : nil
+            }
             filterRecordings()
         }
     }
     func recording(for show:Show) -> URL? {
-        recordingsByName[show.file.deletingPathExtension().lastPathComponent]
+        recordingsByName[show.file.deletingPathExtension().lastPathComponent] ?? recordingsByPID[show.pid]
     }
     @Published var recordingQuery = "" { didSet { filterRecordings() } }
     private(set) var matchingFiles = [URL]()
