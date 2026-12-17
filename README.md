@@ -76,7 +76,7 @@ Choose a station in the sidebar and press **Listen live**. To catch the beginnin
 
 Use the Mac **Go** menu or press **⌘1** for the live guide, **⌘2** for On Demand or **⌘3** for Recordings. Browsing keeps the current audio playing.
 
-With Relay active, open **Playback** in the Mac menu bar or use **⌥⌘P** to play or pause, **⌥⌘←** and **⌥⌘→** to skip 30 seconds, and **⌥⌘L** to return to live radio. Use **⌥⌘↑** and **⌥⌘↓** to adjust Relay’s volume and **⌥⌘U** to mute or unmute.
+With Relay active, open **Playback** in the Mac menu bar or use **⌥⌘P** to play or pause, **⌥⌘←** and **⌥⌘→** to skip 30 seconds, and **⌥⌘L** to return to live radio. Choose **Playback → Stop** or press **⌥⌘.** to save your place and disconnect without cancelling recordings. Use **⌥⌘↑** and **⌥⌘↓** to adjust Relay’s volume and **⌥⌘U** to mute or unmute.
 
 ## Menu bar mini player
 

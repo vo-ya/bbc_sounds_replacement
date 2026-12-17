@@ -453,6 +453,26 @@ actor ScheduleProbe {
         await retryPlayer.streamRequest?.value
         precondition(tries == 2 && retryPlayer.message == nil && retryPlayer.episode?.id == item.id && retryPlayer.episodeContainer == "series")
         retryPlayer.player.pause()
+        let stopping = Radio(preferences:prefs)
+        stopping.player.isMuted = true
+        stopping.jobs = [first]
+        stopping.play(file:audioURL,fromBeginning:true)
+        for _ in 0..<100 where stopping.length == 0 { try await Task.sleep(for:.milliseconds(20)) }
+        stopping.seek(4)
+        try await Task.sleep(for:.milliseconds(200))
+        var slow: CheckedContinuation<URL,Never>?
+        stopping.listen(item) { _ in await withCheckedContinuation { slow = $0 } }
+        let slowRequest = stopping.streamRequest
+        for _ in 0..<100 where slow == nil { try await Task.sleep(for:.milliseconds(5)) }
+        precondition(slow != nil)
+        stopping.setSleepTimer(minutes:30)
+        stopping.stopPlayback()
+        slow?.resume(returning:audioURL)
+        await slowRequest?.value
+        precondition(!stopping.wantsPlay && stopping.player.currentItem == nil && stopping.sleepDeadline == nil)
+        precondition(stopping.queue.count == 1 && (stopping.resumePosition(.file(audioURL)) ?? 0) >= 4)
+        stopping.jobs = []
+        stopping.forgetPosition(.file(audioURL))
         let speed = Radio(preferences:prefs)
         speed.player.isMuted = true
         speed.setPlaybackSpeed(1.5)

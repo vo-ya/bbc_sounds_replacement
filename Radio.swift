@@ -725,8 +725,20 @@ extension Show.Programme {
                 retry = PlaybackRetry(title:playing.name,source:"Live radio") { $0.play(playing) }
             }
         }
-        stopAfterCurrent()
         message = reason
+        clearPlayback()
+    }
+
+    func stopPlayback() {
+        player.pause()
+        checkpoint()
+        cancelStreamRequest()
+        retry = nil
+        setSleepTimer(minutes:nil)
+        clearPlayback()
+    }
+    private func clearPlayback() {
+        stopAfterCurrent()
         sleepProgrammeEnd = nil
         player.replaceCurrentItem(with:nil)
         playing = nil

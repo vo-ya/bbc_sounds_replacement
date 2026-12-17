@@ -62,6 +62,7 @@ struct PlaybackCommands: Commands {
         CommandMenu("Playback") {
             Button(r.transportLabel) { r.playOrPause() }
                 .keyboardShortcut("p",modifiers:[.command,.option])
+            Button("Stop") { r.stopPlayback() }.keyboardShortcut(".",modifiers:[.command,.option])
             // Keyboard equivalents can fire before AppKit refreshes the menu.
             // Radio checks the available range when the command runs.
             Button("Back 30 Seconds") { r.seek(r.position - 30) }
