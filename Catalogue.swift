@@ -326,11 +326,25 @@ enum BBC {
     @Published var total = 0
     private(set) var nextOffset = 0
     @Published private(set) var canLoadMore = false
+    private var firstPage: BBC.Page?
+    var selectedStation: BBC.Channel? {
+        guard let key = selection?.0, key.hasPrefix("network:") else { return nil }
+        let id = String(key.dropFirst(8))
+        return networks.first { $0.id == id } ?? favourites.first { $0.id == id }
+    }
+    func toggleSelectedStation() {
+        guard let station = selectedStation, !fetching else { return }
+        toggle(station)
+        guard let firstPage, favourites.contains(where:{ $0.id == station.id }) else { return }
+        let token = UUID()
+        feedRequests[station.id] = token
+        updateFeed(station.id,page:firstPage,request:token)
+    }
     private var lastPageIDs = [String]()
     @Published private(set) var repeatedPage = false
 
     func apply(_ page:BBC.Page, more:Bool) {
-        if !more { episodes = []; nextOffset = 0 }
+        if !more { episodes = []; nextOffset = 0; firstPage = page }
         var ids = Set(episodes.map(\.id))
         let additions = page.data.filter { ids.insert($0.id).inserted }
         nextOffset += page.rowCount
@@ -490,6 +504,7 @@ enum BBC {
         }
         section = .results
         selection = show
+        firstPage = nil
         series = []
         episodes = []
         total = 0

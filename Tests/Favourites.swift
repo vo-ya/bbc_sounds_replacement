@@ -188,6 +188,16 @@ actor SampleLoader {
         await batch.value
         precondition(racing.feeds["one"]?.data.first?.id == item.id && racing.failed.isEmpty)
         let more = try JSONDecoder().decode(Listing.self,from:Data(#"{"id":"second","titles":{"primary":"Next"}}"#.utf8))
+        let stationList = Catalogue(defaults:damaged)
+        stationList.networks = stations
+        stationList.selection = ("network:two","Two")
+        stationList.apply(.init(total:3,data:[item]),more:false)
+        stationList.apply(.init(total:3,data:[more]),more:true)
+        stationList.toggleSelectedStation()
+        precondition(stationList.feeds["two"]?.data.map(\.id) == [item.id])
+        precondition(Catalogue(defaults:damaged).favourites.contains { $0.id == "two" })
+        stationList.toggleSelectedStation()
+        precondition(stationList.feeds["two"] == nil && stationList.episodes.count == 2)
         let mixed = #"[null,{},{"id":"","titles":{"primary":"Empty"}},{"id":"one","titles":{"primary":"First"}},{"id":"one","titles":{"primary":"Repeat"}}]"#
         let partial = try JSONDecoder().decode(BBC.Page.self,from:Data(#"{"total":6,"data":\#(mixed)}"#.utf8))
         library.apply(partial,more:false)

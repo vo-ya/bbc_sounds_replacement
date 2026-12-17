@@ -162,7 +162,14 @@ extension Home {
                         HStack {
                             Text(show.1).font(.title2.bold())
                             Spacer()
-                            if !show.0.hasPrefix("network:") { followButton(show.0,show.1) }
+                            if let station = catalogue.selectedStation {
+                                let starred = catalogue.favourites.contains { $0.id == station.id }
+                                Button { catalogue.toggleSelectedStation() } label: {
+                                    Label(starred ? "Favourite" : "Add favourite",systemImage:starred ? "star.fill" : "star")
+                                        .foregroundStyle(starred ? orange : .white)
+                                }.fixedSize().disabled(catalogue.fetching || catalogue.busy)
+                                    .help(starred ? "Remove from favourites" : "Add to favourites")
+                            } else if !show.0.hasPrefix("network:") { followButton(show.0,show.1) }
                         }
                     } else if !visible.isEmpty {
                         Text("Episodes").font(.title2.bold())
